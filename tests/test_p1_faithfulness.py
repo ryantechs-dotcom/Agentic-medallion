@@ -76,8 +76,8 @@ def test_hand_check_is_blind_and_rebuilds_sql_passages(monkeypatch):
              "config": {"condition": {"name": "c1_closed_book"}}, "items": [item("y")]}]
     items, key = faith.hand_check_rows(runs)
     assert sorted(k["qid"] for k in key) == ["a", "b"]
-    assert set(items[0]) == {"item_id", "question", "gold_answer", "answer", "cited_passages",
-                             "supports", "note"}
+    assert set(items[0]) == {"item_id", "question", "answer", "cited_passages", "supports",
+                             "note"}
     text = next(i["cited_passages"] for i, k in zip(items, key) if k["qid"] == "b")
     assert text == "[c1]\nchunk one text\n\n[sql:1]\nrebuilt SELECT 1"
     assert [i["item_id"] for i in items] == [k["item_id"] for k in key]

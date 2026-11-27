@@ -13,10 +13,11 @@ Writes results/<YYYY-MM-DD>_p1_test_faithfulness/:
     table.md        rows = measures, columns = conditions
 With --hand-check, also, for repeat 1 of c3_rag and c4_rag_verify: every answerable question
 the model answered (judge verdict not `abstained`) with at least one valid citation:
-    hand_check_items.csv    blind to condition, judge verdict and citation hit: question, gold
-                            answer, answer, the cited passages' text, and empty `supports` and
-                            `note` columns for the checker; rows shuffled with a fixed seed
-    hand_check_key.csv      item_id -> condition, qid, judge verdict, citation_hit
+    hand_check_items.csv    blind to condition, gold answer, judge verdict and citation hit:
+                            question, answer, the cited passages' text, and empty `supports`
+                            and `note` columns for the checker; rows shuffled with a fixed seed
+    hand_check_key.csv      item_id -> condition, qid, gold answer, judge verdict,
+                            citation_hit
 Cited passages are rebuilt as the model saw them: retrieval chunks by chunk_id from the run's
 own corpus and chunking settings, and `sql:N` by re-running the run's N-th query read-only on
 the frozen snapshot with the run's row cap and timeout. Nothing calls a model.
@@ -201,11 +202,11 @@ def hand_check_rows(runs: list[dict]) -> tuple[list[dict], list[dict]]:
         item_id = f"H{n:03d}"
         row = item["row"]
         items.append({"item_id": item_id, "question": row["question"],
-                      "gold_answer": row["gold_answer"], "answer": item["output"]["answer"],
-                      "cited_passages": text, "supports": "", "note": ""})
+                      "answer": item["output"]["answer"], "cited_passages": text,
+                      "supports": "", "note": ""})
         key.append({"item_id": item_id, "condition": run["config"]["condition"]["name"],
                     "folder": run["folder"], "qid": row["qid"], "qtype": row["qtype"],
-                    "judge_verdict": verdict(item),
+                    "gold_answer": row["gold_answer"], "judge_verdict": verdict(item),
                     "citation_hit": item["output"]["citation_hit"]})
     return items, key
 
