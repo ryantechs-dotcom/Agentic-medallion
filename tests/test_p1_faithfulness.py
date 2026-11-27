@@ -46,6 +46,13 @@ def test_run_measures_shares_and_ns():
     assert m["out_of_scope_correct"] == {"value": 0.0, "n": 1}
 
 
+def test_sql_only_citations_count_as_other():
+    m = faith.run_measures([item("s", citations=("sql:1",), hit=False), item("t")],
+                           sql_condition=True)
+    assert m["cites_sql_only"] == {"value": 0.5, "n": 2}
+    assert m["cites_other"]["value"] == 0.5
+
+
 def test_closed_book_has_no_citation_rows():
     items = [item("a", citations=(), hit=None, n_passages=0)]
     m = faith.run_measures(items, sql_condition=False)

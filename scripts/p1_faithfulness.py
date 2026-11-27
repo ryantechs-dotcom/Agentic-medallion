@@ -51,7 +51,8 @@ ROWS = (
        ("cites_other", "Answered with context: cites only other passages"),
        ("cites_none", "Answered with context: cites nothing"),
        ("cites_invalid", "Answered with context: any invalid citation id"),
-       ("cites_sql", "Answered with context: cites a `sql:N` result")]
+       ("cites_sql", "Answered with context: cites a `sql:N` result"),
+       ("cites_sql_only", "Answered with context: cites only `sql:N` results")]
     + [row for sub in UNANSWERABLE_SUBTYPES
        for row in ((f"{sub}_correct", f"Unanswerable ({sub}): judged correct"),
                    (f"{sub}_abstained", f"Unanswerable ({sub}): abstained"))]
@@ -104,6 +105,9 @@ def run_measures(items: list[dict], sql_condition: bool) -> dict:
     out["cites_sql"] = (share(with_context, lambda i: any(c.startswith("sql:")
                                                           for c in i["output"]["citations"]))
                         if sql_condition else {"value": None, "n": 0})
+    out["cites_sql_only"] = (share(with_context, lambda i: bool(i["output"]["citations"]) and all(
+        c.startswith("sql:") for c in i["output"]["citations"]))
+        if sql_condition else {"value": None, "n": 0})
     for sub in UNANSWERABLE_SUBTYPES:
         group = [i for i in judged if i["row"]["subtype"] == sub]
         out[f"{sub}_correct"] = share(group, lambda i: verdict(i) == "correct")
@@ -144,6 +148,8 @@ def render_table(summary: dict) -> str:
               "conditions that gave the model passages; c1_closed_book has none, so n/a.",
               "- Cites the gold section: a cited passage matches the gold doc/section (the "
               "retrieval-recall rule). This is not a check that the passage supports the answer.",
+              "- A `sql:N` citation never counts as a gold hit (D23), so in c4_rag_verify an "
+              "answer that cites only SQL results counts as citing other passages.",
               "- Unanswerable rows: the 8 unanswerable questions by subtype; c2_long_context "
               "skips them.", "", "Source runs:", ""]
     lines += [f"- `{r['folder']}` `{r['git_commit']}`" for r in summary["runs"]]
