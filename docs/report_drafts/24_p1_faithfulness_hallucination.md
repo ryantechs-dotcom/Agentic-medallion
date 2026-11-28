@@ -1,10 +1,13 @@
 <!-- Tracker task 17 / 24 (Ryan). Draft of the faithfulness and hallucination part of the P1
      report section; Jack folds it into #24. Every number below comes from
-     results/2026-11-27_p1_test_faithfulness/ (table.md, hand_check_key.csv), built by
-     scripts/p1_faithfulness.py from the 12 test runs at commit 0b80f1e, or from D22/D23 in
-     docs/DECISIONS.md where marked "dev". Regenerate with:
+     results/2026-11-27_p1_test_faithfulness/ (table.md, hand_check_key.csv,
+     hand_check_scores.md), built by scripts/p1_faithfulness.py from the 12 test runs at commit
+     0b80f1e, or from D22/D23 in docs/DECISIONS.md where marked "dev". Regenerate with:
      python scripts/p1_faithfulness.py --hand-check (set MEDRAG_DATA_DIR to a local copy of
-     the data, D3). Values are means over 3 repeats; ranges are in table.md. -->
+     the data, D3), then, after the checker's ratings are saved as hand_check_ratings.csv,
+     python scripts/p1_faithfulness.py --score-hand-check <that folder>. Values in the results
+     tables are means over 3 repeats; ranges are in table.md. The support check uses repeat 1.
+     -->
 
 # Faithfulness and hallucination
 
@@ -22,7 +25,7 @@ also measured the opposite, safe failure: **abstaining** on a question the corpu
 | Verdict mix | The share of the 47 answerable questions judged correct, partially correct, incorrect or abstained. | judge verdicts |
 | Invalid citation | The answer cites a passage id it was not given. | run outputs |
 | Gold-section citation | Among answered questions with passages, a cited passage is the gold document section. This is a proxy: it does not check that the passage supports the answer. | run outputs |
-| Citation support | Whether the cited passages actually back up the answer. Pending; see "Citation support check" below. | second checker |
+| Citation support | Whether the cited passages actually back up the answer: yes / partly / no. | second checker (Gemini), repeat 1 of C3 and C4 |
 
 C2 (long context) is given the gold documents and skips the unanswerable questions by design, so
 it has no hallucination figure. C1 (closed book) has no passages, so it has no citation figures.
@@ -97,7 +100,8 @@ understated.
   section doesn't say. It can also cite a different section that does state the fact, which
   happens often in this corpus, where the same variable is described in several documents.
   The gold-section figures are therefore neither an upper nor a lower bound on faithfulness.
-  The support check below measures it directly.
+  The support check below measures it directly, and finds that gold-section citation barely
+  predicts support.
 
 ### Failure cases from dev: faithful to the wrong evidence (C4)
 
@@ -108,33 +112,61 @@ from the query results. On NH-035 a storage artifact (zeros stored as about 5.4e
 creates a new failure mode: the answer follows the evidence it was given, but the evidence is
 misleading.
 
-## Citation support check (pending)
+## Citation support check
 
-To measure support directly, a second checker rates whether the cited passages back up each
-answer.
+A second checker rated whether the cited passages back up each answer.
 - **Sample:** every answerable question that C3 or C4 answered with at least one valid citation
-  in repeat 1. That is 80 items: 36 from C3 and 44 from C4. All of them are rated, so there is
+  in repeat 1. That is 80 items: 36 from C3 and 44 from C4. All of them were rated, so there is
   no sampling choice.
-- **Blind:** the checker sees the question, the answer and the full text of the cited passages.
-  SQL passages are rebuilt by re-running the same read-only query on the frozen snapshot. The
-  checker does not see the condition, the gold answer, the judge's verdict or whether the
-  citation hit the gold section. Those are in a separate key file, and items are shuffled
+- **Blind:** the checker saw the question, the answer and the full text of the cited passages.
+  SQL passages were rebuilt by re-running the same read-only query on the frozen snapshot. The
+  checker did not see the condition, the gold answer, the judge's verdict or whether the
+  citation hit the gold section. Those were in a separate key file, and the items were shuffled
   (seed 0).
-- **Files:** `results/2026-11-27_p1_test_faithfulness/hand_check_items.csv` (to the checker)
-  and `hand_check_key.csv` (kept back).
-- **Rubric:** the instructions given to the checker are below.
-- **To report:** the share rated yes / partly / no per condition, and how often gold-section
-  citation and support disagree. These numbers replace "pending" here once the ratings exist.
+- **Checker:** Gemini, with the instructions in the appendix. It is a different model family
+  from the generator and the judge (both Claude), so its ratings are independent of them, but
+  they are still a model's ratings.
+- **Scoring:** the ratings were refused unless they kept every item and left the question,
+  answer and passages unchanged (they did).
 
-**Limitation to state:** the checker is a model, not a person. If it is a Claude model, it is
-the same family as the generator and the judge (as in D22's reviewer), so its ratings are a
-consistency check, not an independent human judgment.
+| Rated by the checker | n | Supported (yes) | Partly | Not supported (no) |
+|---|---|---|---|---|
+| C3 RAG | 36 | 31 (0.861) | 5 (0.139) | 0 |
+| C4 RAG + SQL | 44 | 30 (0.682) | 14 (0.318) | 0 |
+| C3, cites the gold section | 30 | 26 (0.867) | 4 (0.133) | 0 |
+| C3, cites only other passages | 6 | 5 (0.833) | 1 (0.167) | 0 |
+| C4, cites the gold section | 32 | 22 (0.688) | 10 (0.312) | 0 |
+| C4, cites only other passages | 12 | 8 (0.667) | 4 (0.333) | 0 |
+
+- **No answer was rated unsupported.** In none of the 80 items was the main claim missing from
+  the cited passages or contradicted by them. Every shortfall was a detail.
+- **The partly ratings are added details.** The typical case is a correct answer that adds a
+  specific detail the passages don't state, most likely from the model's own knowledge. For
+  example: that `icd_version` 9 means ICD-9 (MI-013, MI-021), or what a code's label is
+  (NH-010, NH-044).
+- **C4 is less fully supported than C3** (0.682 vs 0.861 rated yes). Many of C4's partly
+  notes share one pattern: a SQL result shows which values or variables occur in the data,
+  but not what they mean, and the answer supplies the meaning without citing a codebook
+  passage. Examples: NH-002 (what SMD630 is) and NH-023 (what MCQ151 and RHD018 are). The
+  data check makes answers more often correct (0.851 vs 0.702 answerable accuracy) but less
+  fully traceable to what they cite.
+- **Gold-section citation barely predicts support.** Within each condition the share rated yes
+  is about the same whether the answer cited the gold section or not: C3 0.867 vs 0.833, and
+  C4 0.688 vs 0.667. The groups that cite only other passages are small (6 and 12 items).
+  So the gold-section rate from the citation table should not be read as a faithfulness
+  score.
+- **Support and correctness are different things.** Among C4 answers the judge rated correct,
+  0.300 were only partly supported (12 of 40; C3: 4 of 30). An answer can be right and still
+  rest partly on knowledge the passages don't show.
 
 ## Limitations
 
 - 55 test questions, only 8 of them unanswerable. One model generates the answers, and the same
   model judges them.
-- Gold-section citation is a proxy for faithfulness. The support check is model-rated.
+- Gold-section citation is a proxy for faithfulness. The support check covers one repeat of
+  C3 and C4 (80 answers) and was rated by one model, not a person. Its strictness wasn't
+  checked against human labels, unlike the judge's (D22). Some partly ratings are arguably
+  strict (e.g. `icd_version` 9 = ICD-9).
 - Three repeats at one commit measure sampling noise only, not sensitivity to the prompt or the
   retriever.
 
