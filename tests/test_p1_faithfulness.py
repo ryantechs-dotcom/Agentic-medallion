@@ -81,3 +81,34 @@ def test_hand_check_is_blind_and_rebuilds_sql_passages(monkeypatch):
     text = next(i["cited_passages"] for i, k in zip(items, key) if k["qid"] == "b")
     assert text == "[c1]\nchunk one text\n\n[sql:1]\nrebuilt SELECT 1"
     assert [i["item_id"] for i in items] == [k["item_id"] for k in key]
+
+
+def write(path, rows):
+    faith.write_csv(path, rows)
+
+
+def test_score_hand_check_joins_key_and_refuses_edits(tmp_path):
+    items = [{"item_id": f"H{n}", "question": f"q{n}", "answer": f"a{n}",
+              "cited_passages": f"p{n}", "supports": "", "note": ""} for n in (1, 2, 3)]
+    key = [{"item_id": "H1", "condition": "c3_rag", "qid": "A", "judge_verdict": "correct",
+            "citation_hit": "True"},
+           {"item_id": "H2", "condition": "c4_rag_verify", "qid": "B",
+            "judge_verdict": "correct", "citation_hit": "False"},
+           {"item_id": "H3", "condition": "c4_rag_verify", "qid": "C",
+            "judge_verdict": "partially_correct", "citation_hit": "True"}]
+    ratings = [{**i, "supports": s, "note": n} for i, s, n in
+               zip(items, ("yes", "Partly ", "no"), ("", "detail missing", "contradicted"))]
+    write(tmp_path / "hand_check_items.csv", items)
+    write(tmp_path / "hand_check_key.csv", key)
+    write(tmp_path / "hand_check_ratings.csv", ratings)
+    scores = faith.score_hand_check(tmp_path)
+    assert scores["by_condition"]["c3_rag"]["share_yes"] == 1.0
+    c4 = scores["by_condition"]["c4_rag_verify"]
+    assert (c4["n"], c4["partly"], c4["no"]) == (2, 1, 1)
+    assert scores["by_condition_and_citation_hit"]["c4_rag_verify"]["False"]["partly"] == 1
+    assert [r["qid"] for r in scores["not_fully_supported"]] == ["B", "C"]
+    assert "detail missing" in faith.render_scores(scores)
+    ratings[0]["answer"] = "edited"
+    write(tmp_path / "hand_check_ratings.csv", ratings)
+    with pytest.raises(ValueError, match="H1: checker changed"):
+        faith.score_hand_check(tmp_path)

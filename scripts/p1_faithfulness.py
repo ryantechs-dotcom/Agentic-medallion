@@ -4,6 +4,7 @@ citation-support sample for a second checker.
 
     python scripts/p1_faithfulness.py
     python scripts/p1_faithfulness.py --hand-check
+    python scripts/p1_faithfulness.py --score-hand-check results/<date>_p1_test_faithfulness
 
 Reads the same run folders as scripts/p1_results_table.py, with the same refusals, plus each
 run's outputs.jsonl, judgments.jsonl and the test-split rows of the eval file in its config.
@@ -21,6 +22,12 @@ the model answered (judge verdict not `abstained`) with at least one valid citat
 Cited passages are rebuilt as the model saw them: retrieval chunks by chunk_id from the run's
 own corpus and chunking settings, and `sql:N` by re-running the run's N-th query read-only on
 the frozen snapshot with the run's row cap and timeout. Nothing calls a model.
+
+--score-hand-check DIR reads the checker's DIR/hand_check_ratings.csv (the items file with
+`supports` = yes / partly / no filled in), refuses it unless it has exactly the items' ids and
+their question, answer and cited_passages unchanged, joins it to hand_check_key.csv and writes
+DIR/hand_check_scores.json and DIR/hand_check_scores.md: support shares per condition, support
+by gold-section citation hit and by judge verdict, and the checker's notes. It reads no runs.
 """
 
 from __future__ import annotations
@@ -45,6 +52,8 @@ UNANSWERABLE_SUBTYPES = ("false_premise", "out_of_scope")
 HAND_CHECK_CONDITIONS = ("c3_rag", "c4_rag_verify")
 HAND_CHECK_REPEAT = 1
 SEED = 0
+SUPPORT_LABELS = ("yes", "partly", "no")
+ITEM_COLUMNS = ("question", "answer", "cited_passages")
 
 ROWS = (
     [(f"answerable_{v}", f"Answerable, verdict = {v}") for v in VERDICTS]
@@ -218,6 +227,106 @@ def write_csv(path: Path, rows: list[dict]) -> None:
         writer.writerows(rows)
 
 
+def read_csv(path: Path) -> list[dict]:
+    with path.open(encoding="utf-8-sig", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def check_ratings(items: list[dict], ratings: list[dict]) -> list[str]:
+    """Reasons the ratings can't be scored against the items (empty list = fine)."""
+    by_id = {r["item_id"]: r for r in ratings}
+    problems = []
+    if len(by_id) != len(ratings):
+        problems.append("ratings repeat an item_id")
+    if set(by_id) != {i["item_id"] for i in items}:
+        problems.append("ratings and items have different item_ids")
+    for item in items:
+        rating = by_id.get(item["item_id"])
+        if rating is None:
+            continue
+        changed = [c for c in ITEM_COLUMNS if (rating.get(c) or "").strip() != item[c].strip()]
+        if changed:
+            problems.append(f"{item['item_id']}: checker changed {changed}")
+        if (rating.get("supports") or "").strip().lower() not in SUPPORT_LABELS:
+            problems.append(f"{item['item_id']}: supports is {rating.get('supports')!r}")
+    return problems
+
+
+def support_counts(rows: list[dict]) -> dict:
+    """`{n, yes, partly, no, share_yes, ...}` for one group of rated items."""
+    out = {"n": len(rows)}
+    for label in SUPPORT_LABELS:
+        out[label] = sum(1 for r in rows if r["supports"] == label)
+        out[f"share_{label}"] = out[label] / len(rows) if rows else None
+    return out
+
+
+def score_hand_check(folder: Path) -> dict:
+    """Support shares from the checker's ratings, joined to the key (see the docstring)."""
+    items = read_csv(folder / "hand_check_items.csv")
+    ratings = read_csv(folder / "hand_check_ratings.csv")
+    problems = check_ratings(items, ratings)
+    if problems:
+        raise ValueError("refusing to score the ratings:\n  " + "\n  ".join(problems))
+    key = {k["item_id"]: k for k in read_csv(folder / "hand_check_key.csv")}
+    rows = [{**key[r["item_id"]], "supports": r["supports"].strip().lower(),
+             "note": (r.get("note") or "").strip()} for r in ratings]
+    rows.sort(key=lambda r: r["item_id"])
+    conditions = sorted({r["condition"] for r in rows}, key=CONDITIONS.index)
+    per = {c: [r for r in rows if r["condition"] == c] for c in conditions}
+    return {
+        "n_items": len(rows),
+        "overall": support_counts(rows),
+        "by_condition": {c: support_counts(per[c]) for c in conditions},
+        "by_condition_and_citation_hit": {
+            c: {hit: support_counts([r for r in per[c] if r["citation_hit"] == hit])
+                for hit in ("True", "False")} for c in conditions},
+        "by_condition_and_verdict": {
+            c: {v: support_counts([r for r in per[c] if r["judge_verdict"] == v])
+                for v in VERDICTS if any(r["judge_verdict"] == v for r in per[c])}
+            for c in conditions},
+        "not_fully_supported": [{k: r[k] for k in ("item_id", "condition", "qid",
+                                                   "judge_verdict", "citation_hit",
+                                                   "supports", "note")}
+                                for r in rows if r["supports"] != "yes"],
+    }
+
+
+def render_scores(scores: dict) -> str:
+    """hand_check_scores.md: support tables, then the checker's notes on non-yes items."""
+    def counts(stats: dict) -> str:
+        if not stats["n"]:
+            return " | ".join("-" for _ in SUPPORT_LABELS)
+        return " | ".join(f"{stats[label]} ({stats[f'share_{label}']:.3f})"
+                          for label in SUPPORT_LABELS)
+
+    head = ["| Group | n | yes | partly | no |", "|---|---|---|---|---|"]
+    lines = ["# P1 citation-support check", "",
+             f"{scores['n_items']} items rated by the checker, scored by "
+             "`scripts/p1_faithfulness.py --score-hand-check`. Cells are count (share of n).",
+             "", "## By condition", "", *head]
+    for condition, stats in scores["by_condition"].items():
+        lines.append(f"| {condition} | {stats['n']} | {counts(stats)} |")
+    lines.append(f"| all | {scores['overall']['n']} | {counts(scores['overall'])} |")
+    lines += ["", "## By gold-section citation hit", "", *head]
+    for condition, groups in scores["by_condition_and_citation_hit"].items():
+        for hit, stats in groups.items():
+            label = "cites gold section" if hit == "True" else "cites only other passages"
+            lines.append(f"| {condition}, {label} | {stats['n']} | {counts(stats)} |")
+    lines += ["", "## By judge verdict", "", *head]
+    for condition, groups in scores["by_condition_and_verdict"].items():
+        for name, stats in groups.items():
+            lines.append(f"| {condition}, {name} | {stats['n']} | {counts(stats)} |")
+    lines += ["", "## Items not rated yes (checker's notes)", "",
+              "| item | condition | qid | verdict | gold hit | supports | note |",
+              "|---|---|---|---|---|---|---|"]
+    for r in scores["not_fully_supported"]:
+        note = r["note"].replace("|", "/").replace("\n", " ")
+        lines.append(f"| {r['item_id']} | {r['condition']} | {r['qid']} | "
+                     f"{r['judge_verdict']} | {r['citation_hit']} | {r['supports']} | {note} |")
+    return "\n".join(lines) + "\n"
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--results-dir", type=Path,
@@ -226,7 +335,20 @@ def main(argv: list[str] | None = None) -> int:
                         help="output folder (default: <results-dir>/<today>_p1_test_faithfulness)")
     parser.add_argument("--hand-check", action="store_true",
                         help="also write the blind citation-support sample (needs the data)")
+    parser.add_argument("--score-hand-check", type=Path, metavar="DIR",
+                        help="score DIR/hand_check_ratings.csv against the key, then stop")
     args = parser.parse_args(argv)
+    if args.score_hand_check:
+        try:
+            scores = score_hand_check(args.score_hand_check)
+        except (ValueError, FileNotFoundError, KeyError) as exc:
+            print(exc, file=sys.stderr)
+            return 1
+        write_json(args.score_hand_check / "hand_check_scores.json", scores)
+        (args.score_hand_check / "hand_check_scores.md").write_text(
+            render_scores(scores), encoding="utf-8", newline="\n")
+        print(f"scored {scores['n_items']} items -> {args.score_hand_check}")
+        return 0
     run_dirs = sorted(d for d in args.results_dir.glob(RUN_GLOB) if d.is_dir())
     try:
         runs = [{**load_run(d), "repeat": parse_repeat(d.name)} for d in run_dirs]
