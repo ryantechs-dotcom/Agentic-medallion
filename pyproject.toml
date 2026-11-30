@@ -14,6 +14,9 @@ dev = ["pytest>=8", "pycodestyle>=2.11"]
 # dense retrieval model (pulls in torch; not needed for tests or CI)
 dense = ["sentence-transformers>=3"]
 
+# notebooks/text_eda.ipynb; also needs: python -m spacy download en_core_web_md
+eda = ["matplotlib>=3.8", "seaborn>=0.13", "scikit-learn>=1.4", "umap-learn>=0.5", "wordcloud>=1.9", "spacy>=3.7"]
+
 [tool.setuptools.dynamic]
 dependencies = { file = ["requirements.txt"] }
 
