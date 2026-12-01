@@ -16,7 +16,11 @@ same repeat number twice. Writes results/<YYYY-MM-DD>_p1_test_summary/ with
     table.md        rows = metrics, columns = conditions, cells "mean (min–max)"
 Answerable accuracy is the comparison row: C2 skips the unanswerable questions, so overall
 metrics cover a different question set for C2 and are shown with their n.
-Every number comes from the metrics.json files; nothing is typed by hand.
+Every number comes from the run folders; nothing is typed by hand. Most rows are read from
+metrics.json. The "(answerable)" needs_data rows are recomputed from outputs.jsonl,
+judgments.jsonl and the eval file with the same `answer_metrics` as metrics.json, restricted
+to answerable questions, so every condition covers the same questions (metrics.json's
+needs_data = no group includes the unanswerable questions, which C2 skips).
 """
 
 from __future__ import annotations
@@ -31,11 +35,13 @@ from pathlib import Path
 from statistics import mean
 
 from medrag.config import PROJECT_ROOT, load_config
-from medrag.evaluation.runner import CONDITIONS, write_json
+from medrag.evaluation.metrics import answer_metrics, group_by
+from medrag.evaluation.runner import CONDITIONS, load_eval_rows, read_jsonl, write_json
 
 RUN_GLOB = "*_p1_*_test_r*"
 REPEAT_RE = re.compile(r"_r(\d+)$")
 GROUPS = ("qtype", "needs_data")    # breakdowns reported as accuracy rows
+ANSWERABLE_GROUPS = ("needs_data",)  # breakdowns also reported on answerable questions only
 
 
 class RunSetError(ValueError):
@@ -68,6 +74,20 @@ def load_run(run_dir: Path) -> dict:
                            if metrics_bytes is not None else None),
         "n_outputs": n_outputs,
     }
+
+
+def answerable_groups(run_dir: Path, config: dict) -> dict | None:
+    """answer_metrics of one run's answerable test questions, overall and per
+    ANSWERABLE_GROUPS column (same shape as metrics.json). None if the run has no
+    judgments.jsonl (not judged)."""
+    if not (run_dir / "judgments.jsonl").exists():
+        return None
+    rows = {row["qid"]: row for row in load_eval_rows(config, "test")
+            if row["qtype"] != "unanswerable"}
+    judgments = {j["qid"]: j for j in read_jsonl(run_dir / "judgments.jsonl")}
+    items = [{"row": rows[o["qid"]], "output": o, "judgment": judgments.get(o["qid"])}
+             for o in read_jsonl(run_dir / "outputs.jsonl") if o["qid"] in rows]
+    return group_by(items, ANSWERABLE_GROUPS, answer_metrics)
 
 
 def run_problems(run: dict) -> list[str]:
@@ -147,6 +167,13 @@ def metric_specs(runs: list[dict]) -> list[dict]:
         specs += [{"key": f"accuracy_{group}_{name}", "label": f"Accuracy, {group} = {name}",
                    "path": [f"by_{group}", name, "accuracy"],
                    "n_path": [f"by_{group}", name, "n"]} for name in names]
+    for group in ANSWERABLE_GROUPS:
+        names = sorted({name for run in runs
+                        for name in (run.get("answerable_groups") or {}).get(f"by_{group}", {})})
+        specs += [{"key": f"answerable_accuracy_{group}_{name}",
+                   "label": f"Accuracy, {group} = {name} (answerable)",
+                   "source": "answerable_groups", "path": [f"by_{group}", name, "accuracy"],
+                   "n_path": [f"by_{group}", name, "n"]} for name in names]
     specs += [
         {"key": "mean_input_tokens", "label": "Mean input tokens",
          "path": ["overall", "mean_input_tokens"], "digits": 0},
@@ -158,10 +185,10 @@ def metric_specs(runs: list[dict]) -> list[dict]:
          "path": ["answerable", "n"], "digits": 0, "collapse": True},
     ]
     return [{"digits": 3, "collapse": False, "show_n": False, "n_path": ["overall", "n"],
-             **spec} for spec in specs]
+             "source": "metrics", **spec} for spec in specs]
 
 
-def lookup(metrics: dict, path: list[str]) -> float | None:
+def lookup(metrics: dict | None, path: list[str]) -> float | None:
     """Value at `path` in a metrics dict; None if any step is missing."""
     value = metrics
     for step in path:
@@ -194,9 +221,9 @@ def aggregate(runs: list[dict]) -> dict:
             "n_repeats": len(mine),
             "repeats": [run["repeat"] for run in mine],
             "folders": [run["folder"] for run in mine],
-            "metrics": {spec["key"]: describe([lookup(run["metrics"], spec["path"])
+            "metrics": {spec["key"]: describe([lookup(run.get(spec["source"]), spec["path"])
                                                for run in mine],
-                                              [lookup(run["metrics"], spec["n_path"])
+                                              [lookup(run.get(spec["source"]), spec["n_path"])
                                                for run in mine])
                         for spec in specs},
         }
@@ -296,6 +323,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         runs = [{**load_run(d), "repeat": parse_repeat(d.name)} for d in run_dirs]
         validate_runs(runs)
+        for run_dir, run in zip(run_dirs, runs):
+            run["answerable_groups"] = answerable_groups(run_dir, run["config"])
     except (RunSetError, FileNotFoundError, json.JSONDecodeError) as exc:
         print(exc, file=sys.stderr)
         return 1
