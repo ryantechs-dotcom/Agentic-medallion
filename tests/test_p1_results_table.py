@@ -136,3 +136,51 @@ def test_refuses_missing_metrics_and_exits_nonzero(tmp_path, capsys):
     assert table.main(["--results-dir", str(tmp_path), "--out", str(tmp_path / "out")]) == 1
     assert "incomplete, no metrics.json" in capsys.readouterr().err
     assert not (tmp_path / "out").exists()
+
+
+def write_answers(run_dir, eval_file, verdicts, skipped=()):
+    """Give a synthetic run real per-question answers and judgments (Q0-Q9 in `eval_file`)."""
+    config = json.loads((run_dir / "config.json").read_text(encoding="utf-8"))
+    config["paths"] = {"eval_file": str(eval_file)}
+    (run_dir / "config.json").write_text(json.dumps(config), encoding="utf-8")
+    outputs = [{"qid": f"Q{i}", "skipped": f"Q{i}" in skipped, "error": None,
+                "abstained": False, "citation_hit": None, "latency_s": 1.0,
+                "usage": {"input_tokens": 10, "output_tokens": 5}} for i in range(N_SPLIT)]
+    judgments = [{"qid": o["qid"], "verdict": verdicts.get(o["qid"], "incorrect")}
+                 for o in outputs if not o["skipped"]]
+    for name, items in (("outputs.jsonl", outputs), ("judgments.jsonl", judgments)):
+        (run_dir / name).write_text("".join(json.dumps(i) + "\n" for i in items),
+                                    encoding="utf-8")
+
+
+def test_needs_data_answerable_rows_use_the_same_questions_for_every_condition(tmp_path):
+    # Q0-Q3 answerable no, Q4-Q7 answerable yes, Q8-Q9 unanswerable (needs_data = no)
+    eval_file = tmp_path / "questions.csv"
+    eval_file.write_text("qid,split,qtype,needs_data\n" + "".join(
+        f"Q{i},test,{'unanswerable' if i >= 8 else 'lookup'},{'yes' if 4 <= i < 8 else 'no'}\n"
+        for i in range(N_SPLIT)), encoding="utf-8")
+    results, out = tmp_path / "results", tmp_path / "out"
+    c3 = make_run(results, "c3_rag", 1)
+    write_answers(c3, eval_file, {q: "correct" for q in ("Q0", "Q1", "Q2", "Q4", "Q8", "Q9")})
+    c2 = make_run(results, "c2_long_context", 1)
+    write_answers(c2, eval_file, {f"Q{i}": "correct" for i in range(4)}, skipped=("Q8", "Q9"))
+    assert table.main(["--results-dir", str(results), "--out", str(out)]) == 0
+    summary = json.loads((out / "summary.json").read_text(encoding="utf-8"))
+    no = {c: summary["conditions"][c]["metrics"]["answerable_accuracy_needs_data_no"]
+          for c in ("c2_long_context", "c3_rag")}
+    assert no["c3_rag"]["values"] == [0.75] and no["c3_rag"]["n_values"] == [4]
+    assert no["c2_long_context"]["values"] == [1.0] and no["c2_long_context"]["n_values"] == [4]
+    yes = summary["conditions"]["c3_rag"]["metrics"]["answerable_accuracy_needs_data_yes"]
+    assert yes["values"] == [0.25] and yes["n_values"] == [4]
+    row = next(line for line in table_lines(out)
+               if line.startswith("| Accuracy, needs_data = no (answerable)"))
+    assert "n=" not in row      # same question set, so no n is shown
+    # the metrics.json rows are unchanged and still read from metrics.json
+    assert summary["conditions"]["c3_rag"]["metrics"]["accuracy_needs_data_no"]["values"] == [0.5]
+
+
+def test_unjudged_folders_get_no_answerable_group_rows(tmp_path):
+    make_run(tmp_path, "c3_rag", 1)     # synthetic run: no judgments.jsonl
+    assert table.main(["--results-dir", str(tmp_path), "--out", str(tmp_path / "out")]) == 0
+    assert not any(line.startswith("| Accuracy, needs_data") and "(answerable)" in line
+                   for line in table_lines(tmp_path / "out"))
