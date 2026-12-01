@@ -2,7 +2,8 @@
      Every number below comes from results/2026-11-10_p3_profile/ (column_profile.csv,
      tables/*.csv, config.json: git 980202f, snapshot v1) or corpus/corpus_v1.manifest.json.
      Regenerate with: python scripts/profile_tables.py --overwrite, then run
-     notebooks/tabular_eda.ipynb. Text-statistics results are Nikhil's (task 10). -->
+     notebooks/tabular_eda.ipynb. Text-statistics results are Nikhil's (task 10); the section
+     "What the documentation text looks like" is provisional until his PR #14 merges. -->
 
 # Data summary
 
@@ -88,6 +89,46 @@ We keep the snapshot as is and treat this as a Silver-layer rule (decision D10).
 **Patient identifiers join cleanly.** All 100 `person_source_value` values in OMOP match the MIMIC
 `subject_id` values, and none of the 46 MIMIC tables with a `subject_id` holds a patient outside
 the 100-patient demo list.
+
+## What the documentation text looks like
+
+<!-- PROVISIONAL (2026-12-01). Source: Nikhil's notebooks/text_eda.ipynb on PR #14 (task 10),
+     commit a777cdc, NOT yet merged or re-run. Lines marked [verified] were recomputed from
+     corpus/corpus_v1.jsonl and eval/questions.csv by Jack. Lines marked [Nikhil] are copied
+     from his notebook text and not reproduced: confirm them against his saved outputs
+     (results/<date>_eda_text/) once PR #14 merges. His UMAP, heatmap and label-vs-question
+     paragraphs still carry TODOs (old MiniLM run) and are left out until he re-runs them. -->
+
+**The corpus.** The 1,270 records come from 53 documents: 405 MIMIC sections, 433 OMOP records
+(396 field rows and 37 table rows) and 432 NHANES records (319 variables and 113 narrative
+sections). [verified]
+
+**Record length varies by type.** [Nikhil] NHANES variable and OMOP field records are short
+(median 74 and 48 tokens), but NHANES narratives run up to 2,700 tokens, with 21% over 256
+and 6% over 512. These are corpus records, not retrieval units: the retriever splits records
+over 300 tokens (`max_chunk_tokens`, `configs/base.yaml`), so the long tail becomes several
+chunks. Cryptic identifiers are 12.7% of all tokens, and the 96k-token corpus has only 6,546
+unique words.
+
+**Most frequent phrases are templates, not content.** [Nikhil] NHANES variable records are
+dominated by field headers ("SAS label", "English text", "value description"), and OMOP
+field records by schema attributes ("cdmdatatype integer", "fktablename"). Only NHANES
+narratives carry topical phrases ("blood pressure", "sample weights"). Dense retrieval alone
+may therefore match headers rather than meaning, which is one argument for the hybrid
+BM25 + dense retriever used in Problem 1.
+
+**Refusal codes vary by variable.** [Nikhil] 94% of NHANES variables have a code table and 47%
+list a refusal code. Only 83 of those 151 use 7 (and 9 for "don't know"); the rest use 77,
+777, 7777 or 77777, so a fixed 7/9 rule would miss about 45% of them. This counts codes
+listed in the codebooks, whereas Table 3 counts codes that occur in the data (122 columns),
+so the two figures answer different questions. It supports reading each variable's own
+codebook entry in Problem 2.
+
+**The evaluation set.** [verified] The 132 questions have 112 answerable and 20 unanswerable
+items. Their gold documents cover 35 of the 53 corpus documents. 31 questions are marked
+guessable (a model might answer from training knowledge), so closed-book accuracy partly
+reflects what the model already knows. 22 questions need the data, because part of the gold
+answer is not in the documentation.
 
 ## Consequences for the medallion layers
 
