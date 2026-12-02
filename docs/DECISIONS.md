@@ -746,3 +746,26 @@ follows the merge (as for #2, D17).
 - **Limitations:** 55 test questions (47 answerable, 8 unanswerable); one model; one judge
   (D22 agreement figures apply); 3 repeats of the same commit measure sampling noise, not
   prompt or retriever sensitivity.
+
+## D-next - PROPOSED (Jack, 2026-12-01; proposed by Ryan in issue #31): P3 conflict classification scoped out
+- **Decision:** we do not build Problem 3 (a conflict classifier). It is written up as scoped-out
+  future work. P2 is the second required comparison.
+- **Why:**
+  - P3 was optional in the project plan (`00_admin/project_plan.md`: "cut P3 first" if the build
+    slips). Five days before submission P2 is still blocked on the task 12 freeze, so the time
+    goes there.
+  - There is no labelled set beyond the 23 P1 conflict questions (14 dev, 9 test). The 9 test
+    questions must stay out of training, which leaves 14 examples across five conflict types (one
+    type has a single example): too few to train or fairly compare a classifier.
+- **What we keep:** the label format (`docs/contracts.md` section 8, marked not used) and the
+  conflict taxonomy, which already structures the P1 conflict questions and the data findings
+  in D24 and D10.
+- **What we do report on conflicts:** the P1 conflict-question result (verifying against the data
+  is what resolves them, D27) and the conflicts found while profiling and mapping, cited from
+  D10, D24 and the EDA. The paragraph is `docs/report_drafts/31_p3_scoped_out.md`.
+- **What would bring it back:** a controlled-corruption generator for labelled examples, then the
+  planned DistilBERT vs few-shot LLM comparison (project plan 6.3: macro-F1, per-class confusion
+  matrix, cost and latency).
+- **Effects:** tracker has no P3 task, so none to close. Slide 16 becomes "P3: scoped out, future
+  work". `docs/PROJECT_CONTEXT.md` and `docs/contracts.md` section 8 are marked accordingly.
+  `src/medrag_p3/` keeps only the Bronze profiler (task 7), which is not P3-specific.

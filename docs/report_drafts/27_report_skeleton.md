@@ -96,10 +96,9 @@ wait on it.
 
 ## Not covered by any tracker task
 
-- **Problem 3 (conflict classification, Jack).** `CLAUDE.md` and `docs/PROJECT_CONTEXT.md` list
-  it, but the tracker has no P3 task and no P3 report section. `src/medrag_p3/` holds only the
-  Bronze profiler, `eval/p3/` doesn't exist, and the deck has a P3 slide. The team should decide
-  whether the report has a P3 section.
+- **Problem 3 (conflict classification, Jack).** Proposed as scoped out (issue #31, decision entry
+  D-next). The report paragraph is `docs/report_drafts/31_p3_scoped_out.md`, to sit after the
+  Problem 2 section. If the team keeps P3 instead, drop it and re-plan.
 - **Introduction / research question.** It falls under the front matter above, and no task owns
   it.
 - **Task 16** doesn't exist in the tracker; the numbering skips from 15 to 17.
