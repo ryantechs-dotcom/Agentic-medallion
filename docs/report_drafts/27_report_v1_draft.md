@@ -1,21 +1,40 @@
 # Retrieval and Agents for a Medallion Architecture over a Messy System of Record
 
-Ryan Dsouza, Skylar Liu, Jack Light, Nikhil Sharma (confirm spelling and order)
+Ryan Dsouza, Jack Light, Skylar Liu, Nikhil Sharma
 ADSP 32018, NLP and Agentic AI, University of Chicago. December 2026.
 
-> **Compile draft v1 (Jack, offered to Nikhil for task 27; delete this box before submission).**
-> Assembled from the section drafts in `docs/report_drafts/`; each source file holds the
-> provenance of its numbers. Written here: abstract, introduction, conclusion, references.
-> Still open:
-> - Section 4 (Problem 2) is a placeholder: task 25 (Nikhil), results wait on tasks 12 and 18.
-> - The abstract and conclusion need P2 results and a P2 sentence once they exist.
-> - Comparison tables across approaches (task 23) are not included; the P1 table is in section 3.
-> - Figures (UMAP, heatmap, deployment diagram) are not embedded yet.
-> - The text cites decision-log entries (D10, D20-D27) that live in `docs/DECISIONS.md`; decide
->   whether to keep them, add an appendix, or cite the run folders instead.
-> - References need model and library citations (Claude, bge-small-en-v1.5, DuckDB, spaCy, UMAP).
-> - Sections 2 and 6 were re-synced with main after PRs #26, #34 and #37 merged (Ryan,
->   2026-12-01). Section 5 comes from PR #32 (still open); re-sync it if that PR changes.
+## Contents
+
+- [Abstract][abstract]
+- [1. Introduction][s1]
+- [2. EDA: data and exploratory analysis][s2]
+- [3. Model Training & Eval][s3]
+  - [3.1 Problem 1: retrieval for documentation questions][s31]
+  - [3.2 Problem 2: schema mapping, single agent versus multi-agent][s32]
+  - [3.3 Problem 3: conflict classification (scoped out)][s33]
+- [4. Model Ops][s4]
+  - [4.1 Deployment architecture][s41]
+  - [4.2 Prompt versioning and monitoring plan][s42]
+- [5. Source Code][s5]
+- [6. Management][s6]
+- [7. Conclusion][s7]
+- [References][refs]
+
+[abstract]: #abstract
+[s1]: #1-introduction
+[s2]: #2-eda-data-and-exploratory-analysis
+[s3]: #3-model-training--eval
+[s31]: #31-problem-1-retrieval-for-documentation-questions
+[s32]: #32-problem-2-schema-mapping-single-agent-versus-multi-agent
+[s33]: #33-problem-3-conflict-classification-scoped-out
+[s4]: #4-model-ops
+[s41]: #41-deployment-architecture
+[s42]: #42-prompt-versioning-and-monitoring-plan
+[s5]: #5-source-code
+[s6]: #6-management
+[s7]: #7-conclusion
+[refs]: #references
+
 
 ## Abstract
 
@@ -23,13 +42,14 @@ We ask whether retrieving documentation and checking its claims against the data
 Bronze, Silver and Gold layers on top of a poorly documented system of record. We use the
 MIMIC-IV demo (100 patients), its OMOP conversion and NHANES 2017-2018: 105 tables, 1,335
 columns and a 1,270-record documentation corpus. In Problem 1, a model that retrieves
-documentation and runs read-only SQL checks answers 0.851 of the 47 answerable test questions
-correctly (mean of three repeats), against 0.702 for retrieval alone, 0.766 when handed the right
-document whole, and 0.645 closed book. The gain is concentrated in questions where documentation
-and data disagree. None of the three conditions run on the 8 unanswerable test questions
-(closed book, retrieval, retrieval with SQL checks) hallucinated, though that is too few to
-separate them. Problem 2 compares single- and multi-agent schema mapping [results to come]. A
-conflict classifier (Problem 3) was scoped out.
+documentation and runs read-only SQL checks (C4) answers 0.851 of the 47 answerable test
+questions correctly (mean of three repeats), against 0.702 for retrieval alone (C3), 0.766 when
+handed the right document whole (C2), and 0.645 closed book (C1). The gain is concentrated in
+questions where documentation and data disagree. None of C1, C3 and C4 hallucinated on the 8
+unanswerable test questions (C2 is not run on them), though that is too few to separate them.
+Problem 2 compares single- and multi-agent schema mapping; its results follow the ground-truth
+freeze (task 12) and the final runs (task 18). A conflict classifier (Problem 3) was scoped out.
+
 
 ## 1. Introduction
 
@@ -50,12 +70,14 @@ MIMIC documentation describes v2.x.
 We study two comparisons. Problem 1 asks whether retrieval, and then data verification, improves
 answers to documentation questions. Problem 2 asks whether a multi-agent pipeline that verifies
 proposals against the data maps source columns to OMOP better than a single agent. A third
-comparison, conflict classification, was scoped out (section 5). Section 2 describes the data,
-sections 3 and 4 the two comparisons, section 6 how the system would be run and monitored, and
-section 7 concludes.
+comparison, conflict classification, was scoped out (section 3.3). Section 2 describes the data,
+sections 3.1 and 3.2 the two comparisons, section 4 how the system would be run and monitored,
+sections 5 and 6 the source code and how we ran the project, and section 7 concludes.
 
 
-## 2. Data and exploratory analysis
+<!-- Source: docs/report_drafts/26_eda_data_summary.md @ 58d9a2b -->
+
+## 2. EDA: data and exploratory analysis
 
 ### Sources
 
@@ -221,9 +243,18 @@ documentation.
 Profile run `2026-11-10_p3_profile` (code commit `980202f`, data snapshot v1, corpus_v1 sha256
 `6333aa6e...`), built by `scripts/profile_tables.py` and `notebooks/tabular_eda.ipynb`.
 
-## 3. Problem 1: retrieval for documentation questions
 
-### Question and hypothesis
+## 3. Model Training & Eval
+
+Problem 1 (section 3.1) and Problem 2 (section 3.2) are the two comparisons. Problem 3
+(section 3.3) was planned and scoped out.
+
+
+<!-- Source: docs/report_drafts/24_p1_report_section.md @ 58d9a2b -->
+
+### 3.1 Problem 1: retrieval for documentation questions
+
+#### Question and hypothesis
 
 A data engineer building Bronze/Silver/Gold layers over MIMIC-IV, the OMOP demo and NHANES needs
 quick, correct answers about what a column or code means. We ask whether retrieval over the
@@ -231,7 +262,7 @@ documentation improves answer quality over a model answering from memory, and wh
 read-only data check (SQL on the snapshot) improves it further on questions where the
 documentation and the data disagree, at what cost in tokens and latency.
 
-### Evaluation set
+#### Evaluation set
 
 132 questions in `eval/questions.csv`, written before any retrieval code and split once into
 **77 dev** and **55 test** (the test split was used only for the final runs). Types: lookup (38
@@ -242,7 +273,7 @@ and 8 are not (6 false-premise, 2 out-of-scope). Conflict questions are the nove
 documentation alone is misleading, most often because current MIMIC docs describe v2.x while
 the data is v1.0.
 
-### Approach: four conditions, one model
+#### Approach: four conditions, one model
 
 | Condition | What the model gets |
 |---|---|
@@ -284,7 +315,7 @@ accepted the arguments of a same-model reviewer, gives agreement 0.80 and kappa 
 figure is biased toward the judge (D22), so we report the frozen 0.50 / 0.25. One annotator
 and 30 items is a small check (one item moves agreement 3.3 points).
 
-### Results (test split, 3 repeats)
+#### Results (test split, 3 repeats)
 
 Answerable accuracy (n = 47), mean (min-max):
 
@@ -322,7 +353,7 @@ Findings:
 5. **Cost:** C4 uses about 2.2x C3's input tokens and 2.1x its latency, because of its
    planning call.
 
-### Faithfulness and hallucination
+#### Faithfulness and hallucination
 
 - **Unanswerable questions (8 on test):** no hallucinations in C1, C3 or C4 in any repeat.
   Eight questions cannot separate the conditions. On dev (12 unanswerable) C3 hallucinated
@@ -341,7 +372,7 @@ Findings:
   the answer said there were none.
 - **Caveat:** the support checker is one model and was not validated against human labels.
 
-### Pros and cons
+#### Pros and cons
 
 | | Pros | Cons |
 |---|---|---|
@@ -350,23 +381,200 @@ Findings:
 | C3 RAG | cheap, cited, scales to the whole corpus | top-5 misses context; weakest on conflict (0.333) and data questions |
 | C4 RAG + SQL | best accuracy, fewest wrong or abstained answers; uses real data | 2 model calls; answers less traceable to cited docs; can trust misleading data; needs a read-only data connection |
 
-### Limitations
+#### Limitations
 
 55 test questions (8 unanswerable); one generator model that is also the judge; a judge
 validated on 30 dev items by one annotator; the model runs inside Claude Code's harness
 through one seat, not a bare API call (D20); C4's SQL planner has no retry; gold answers
 reflect the team's reading of the docs (an acceptable-alternative judgment applies).
 
-## 4. Problem 2: schema mapping, single agent versus multi-agent
 
-> **Placeholder for task 25 (Nikhil, with Skylar reviewing).** Not drafted. Inputs on `main`:
-> D24 (test tables and data findings), D25 (agent design), D26 (step budgets and resume) in
-> `docs/DECISIONS.md`, and `src/medrag_p2/`. D24-D26 are still marked PROPOSED. Results wait on
-> the task 12 ground-truth freeze and the task 18 runs. Task 19 (decision cards) belongs here
-> once a real card exists (PR #33 has the demo on a mock).
+<!-- Source: docs/report_drafts/25_p2_report_section.md @ d8ebc87 (this branch; design only) -->
+
+### 3.2 Problem 2: schema mapping, single agent versus multi-agent
+
+#### Question
+
+To build a Silver layer, a data engineer decides for each column of a messy source table where
+its values go in the target model and how they are transformed. We ask whether a multi-agent
+pipeline, in which a separate verifier checks each proposed mapping against the data, maps
+MIMIC-IV source columns to the OMOP Common Data Model better than a single agent with the same
+tools, and at what cost in model calls, tool calls, tokens and latency. The multi-agent
+pipeline is the champion and the single agent the challenger (`src/medrag_p2/CLAUDE.md`).
+
+#### Data and reference mapping
+
+- **Source and target.** The source is the MIMIC-IV demo v1.0 (schemas `mimic_demo_v1_0_core`,
+  `_hosp` and `_icu`), the release the OMOP demo was built from (D5). The target is the OMOP
+  CDM 5.3. The agents are told that the documentation describes MIMIC v2.x while the data is
+  v1.0, and that where the two disagree the data is what they map (`base_v1` prompt).
+- **Reference mapping (D16).** One row per (MIMIC v1.0 source column, OMOP target field) pair.
+  `is_primary` marks a column's main target, and columns the ETL drops get a `not_mapped` row,
+  so precision penalises invented mappings. Each row cites lines in the OHDSI/MIMIC ETL code and
+  carries a `verify_sql` check against the OMOP demo that must find no mismatches. Rows follow
+  the OMOP demo data where it disagrees with the ETL code. Field level only: concept values
+  (code to `concept_id`) are out of scope. Acceptable alternatives are written before any
+  agent output exists, because the OMOP demo is one ETL team's choices. NHANES is excluded, as
+  it has no external expert mapping.
+- **Split (D16, D24).** By whole source table. Dev is `patients` and `admissions`. The proposed
+  test tables are four `hosp` tables: `transfers`, `diagnoses_icd`, `prescriptions` and
+  `procedures_icd`. With dev they cover person, visit, visit_detail, care_site, death,
+  observation, condition, drug and procedure targets. Two tables were swapped out: `icustays`,
+  which the ETL never reads (ICU stays come from `transfers`), and `labevents`, whose lab item
+  ids were renumbered between the release the OMOP demo used and v1.0, so no row-level check
+  could pass without loosening the checker's rule.
+- **What mapping the test tables showed (D24).** Procedure codes without a Procedure-domain
+  concept are dropped from the OMOP demo, procedure dates come from the admission's discharge
+  time rather than `chartdate`, and some diagnosis codes land in both `condition_occurrence`
+  and `observation`. These are the documentation-versus-data conflicts the verifier is meant
+  to catch.
+
+#### Two architectures, one step loop
+
+Both architectures run on one step loop (`medrag_p2.agents.run_agent`) over the same backend as
+Problem 1 (`claude_cli`, `claude-opus-5-5`, effort `high`). Each call is stateless and has no
+native tools, so it returns one JSON step (call a tool, or finish) and the next call gets the
+whole transcript. Both use the same base prompt, model settings, tools and tool-result cut, so
+only the role prompts and the pipeline differ (D25). One agent run covers one source table, and
+every agent gets the table's columns, types and row count up front (D25).
+
+| | Single agent (task 14) | Multi-agent (task 15) |
+|---|---|---|
+| Roles | one agent | retriever -> proposer -> verifier |
+| Tools | `search_docs`, `profile_column`, `run_sql` | retriever: `search_docs`, `profile_column`; proposer: none; verifier: `run_sql`, `profile_column` |
+| Step budget per table | 30 model calls (`single.max_steps`) | retriever 15 (`retriever_max_steps`), proposer 1 call, verifier 15 (`verifier_max_steps`) |
+| Revision | none | rejected specs go back to the proposer once (`revision_rounds: 1`) and are verified again |
+| Spec status | every spec stays `proposed` (no verifier) | `verified`, or `needs_human` when the verifier says the data can't settle it or a spec is still rejected after revision |
+
+*Table P2-1. The two architectures (D25, `configs/p2.yaml`, `src/medrag_p2/tools.py`).*
+
+The step budgets are not equalised. Model calls, tool calls, tokens and latency are reported as
+cost metrics instead (D25).
+
+#### Prompts
+
+Five versioned files in `src/medrag_p2/prompts/`, selected in `configs/p2.yaml` (`p2.prompts`):
+
+- `base_v1.txt`, shared by every role: the Silver-layer task, the spec fields and mapping types,
+  the evidence rules ("never invent a citation or a result"), the v1.0 versus v2.x warning, that
+  no OMOP data can be seen, and the one-JSON-step-per-reply protocol.
+- `single_v1.txt`: the only agent on the table, with all three tools; check claims against the
+  data, then finish with every spec for every source column.
+- `retriever_v1.txt`: research each column in the documentation and profile it, do not propose
+  mappings, finish with one note per column and its evidence.
+- `proposer_v1.txt`: no tools; write the specs from the researcher's notes, cite only evidence
+  in the message, and on revision replace only the rejected specs.
+- `verifier_v1.txt`: check each spec against the source data and the claimed evidence, and
+  return `verified`, `rejected` (with the reason) or `needs_human` with the SQL evidence.
+
+As in Problem 1, a prompt is never edited after a run has used it; it is copied to `_v2`. Each
+run records every prompt's file and sha256 in its `config.json` (docs/contracts.md section 10,
+`src/medrag_p2/prompts/README.md`).
+
+#### Tools and guards
+
+- **Tools.** `search_docs` is the shared hybrid retriever (docs/contracts.md section 4),
+  `run_sql` the shared SQL tool, which allows one read-only `SELECT` or `WITH` statement with a
+  cap of 50 rows and a 10 s timeout (section 5, `configs/base.yaml` `verify`), and
+  `profile_column` the column profiler (section 11). Each tool result is cut to 6,000
+  characters in the prompt (`p2.max_tool_result_chars`).
+- **The answer key is off limits (D25).** The OMOP demo sits in the same database, and in a
+  real Silver build the target would be empty. The guard in `src/medrag_p2/tools.py` refuses,
+  before anything runs, any `run_sql` text that names a blocked term (`p2.blocked_sql_terms`:
+  `omop_demo`, `mimic_demo_v2_2`, `nhanes_2017_2018`, `query_table`, `query(`), and any
+  `profile_column` call outside the three v1.0 source schemas (`p2.source_schemas`). Agents
+  learn OMOP from the CDM specification in the corpus.
+- **Refused calls are counted.** The guard is a substring check, written against honest
+  mistakes rather than an adversary, so every SQL call is logged and refused calls are counted
+  as `cost.blocked_tool_calls` in `metrics.json` (`src/medrag_p2/scoring.py`).
+- **Run guards (D25).** Real runs need the frozen reference mapping (D16) and a clean git tree,
+  and the test split needs an explicit test flag. A fake backend exercises the pipeline without
+  a model.
+
+#### Step budgets and the forced finish (D26)
+
+- Every agent's last allowed call may only finish, and the prompt says so on that call. An
+  agent that still doesn't finish ends with no output and a **warning**, not an error.
+- Running out of steps is an outcome of the architecture and its budget, so it stays in the
+  scored run. Only a backend failure (timeout, refusal, usage limit) is an error. Warnings are
+  reported per table (`warnings` in `outputs.jsonl`, `cost.tables_with_warning` in
+  `metrics.json`).
+- A run stops after `generation.max_consecutive_errors` (3) tables in a row fail, and
+  `--resume` redoes only the errored tables. It refuses if the architecture, split, repeat,
+  tables, prompts, reference mapping, corpus, `generation` or `p2` settings changed, and, for
+  real runs, if HEAD moved since the run started.
+- The rule is the same for every role in both architectures, so the comparison stays fair.
+  Before it, a retriever that used its 15 steps stopped the table before the verifier ran, and
+  a single agent that used its 30 steps returned no specs at all.
+
+#### Spec format (docs/contracts.md section 7)
+
+Each agent writes one JSON object per (source column, proposed target) to `outputs.jsonl`:
+`spec_id`, the source schema, table and column, `target_table` and `target_field` (null for
+`not_mapped`), `mapping_type` (`direct`, `transform`, `concept_lookup`, `derived`,
+`not_mapped`), `target_type`, `transform_rule`, `evidence` (documentation sections and/or SQL
+results), `confidence` (0 to 1), `status` (`proposed`, `verified`, `rejected`, `needs_human`)
+and `agent`. The field names match the reference mapping, so scoring is a join on (source
+table, source column, target table, target field). Every spec is validated with
+`medrag.contracts.validate(spec, "p2_spec")`.
+
+#### Scoring (`src/medrag_p2/scoring.py`)
+
+Per run, overall and per table, in `metrics.json`:
+
+- `precision`, `recall`, `f1` over (column, target) pairs, strict (exact reference pair), and
+  `precision_lenient`, `recall_lenient`, `f1_lenient`, which also accept a listed acceptable
+  alternative;
+- `top1_accuracy` and `top3_accuracy` (`p2.top_k` = 3), strict and lenient: the column's
+  primary target is the agent's most confident spec, or among its three most confident;
+- `mapping_type_accuracy` on strictly matched pairs;
+- `evidence_valid_share`: specs with at least one evidence item, whose documentation citations
+  exist in the corpus and whose SQL re-runs without error;
+- multi-agent only, `verifier_catch_rate` (of the proposer's first-round specs that are wrong,
+  the share the verifier rejected or sent to a human) and `verifier_false_alarm_rate` (the
+  same share among the right ones);
+- `cost`: `model_calls`, `tool_calls`, `input_tokens`, `output_tokens`, `latency_s`,
+  `cost_usd_estimate`, `blocked_tool_calls`, `tables_with_error`, `tables_with_warning` and
+  `needs_human_specs`.
+
+Cleaning-rule correctness needs a judge and is not scored yet (D25). Each condition runs at
+least three times, and we report the mean and the spread (`src/medrag_p2/CLAUDE.md`).
+
+#### Human in the loop: decision cards (task 19, PR #33)
+
+Specs that end as `needs_human` become decision cards. A card shows the question, the
+proposer's first and final spec, the verifier's verdicts, the documentation and data evidence,
+the impact of the default rule on the Bronze column, and the options. Approving applies a plain
+value-mapping rule through the read-only connection, writes a Silver preview and logs the
+decision; rejecting leaves the column unmapped. The demo in PR #33 (open) runs on a labelled
+mock (`patients.gender`, where the proposer swaps the gender concept ids and the verifier
+rejects the spec), not on a run result; a real card needs a multi-agent dev run.
+
+#### Design trade-offs
+
+- The multi-agent pipeline separates finding evidence from checking it, and its verifier can
+  send a spec back or to a human, at the cost of more model calls. Budgets are not equalised,
+  so the comparison is made at the reported cost (D25).
+- Both architectures share the model, base prompt and tools, so a difference reflects the
+  architecture, not the wording (D25, `src/medrag_p2/CLAUDE.md`).
+- The reference mapping is one ETL team's choices; lenient metrics credit the acceptable
+  alternatives written before any run (D16).
+- Only field-level mappings are scored. Concept values (D16) and cleaning-rule correctness
+  (D25) are not.
+- The answer-key guard is a substring check, so refused calls are counted rather than assumed
+  impossible (`src/medrag_p2/tools.py`), and the monitoring plan reviews any above 0.
+
+#### Status
+
+D24-D26 are still PROPOSED. The reference mapping is under review in task 12 and will be
+frozen as `eval/p2/p2_ground_truth.csv`, with its sha256 logged in docs/DECISIONS.md (D16).
+The test results come from the task 18 runs (three per architecture, per the tracker) after
+that freeze, written to `results/<date>_p2_<condition>/` like every other run.
 
 
-## 5. Problem 3: conflict classification (scoped out)
+<!-- Source: docs/report_drafts/31_p3_scoped_out.md @ c32fb08 (head of PR #32, not merged yet) -->
+
+### 3.3 Problem 3: conflict classification (scoped out)
 
 We planned a third comparison, a classifier that labels a conflict between documentation and
 data by type (a fine-tuned DistilBERT against a few-shot LLM), and cut it. It was optional in the
@@ -387,9 +595,14 @@ releases, procedure dates taken from the wrong column, diagnoses landing in two 
 mismatched fields), then compare a fine-tuned DistilBERT with a few-shot LLM on macro-F1, a
 per-class confusion matrix, cost and latency.
 
-## 6. Model Ops
 
-### What we built
+## 4. Model Ops
+
+<!-- Source: docs/report_drafts/20_modelops_deployment.md @ 58d9a2b -->
+
+### 4.1 Deployment architecture
+
+#### What we built
 
 The system answers documentation questions (P1) and proposes column mappings (P2) over three
 sources, and can check its answers against the data. It has five parts.
@@ -430,7 +643,7 @@ sources, and can check its answers against the data. It has five parts.
 | Experiment tracking | One folder per run with config, outputs, metrics; git commit and dirty flag recorded; runs refuse a dirty tree | Every report number traces to a run folder. |
 | Storage and sharing | Git for code; Shared Drive (rclone) for the snapshot, corpus, eval sets and run folders | `data/` and `results/` are gitignored. |
 
-### How a request flows (C4, the most complete P1 path)
+#### How a request flows (C4, the most complete P1 path)
 
 1. Retrieve the top 5 passages for the question (hybrid, structure chunks).
 2. A planning call, given the tables and columns behind those passages, writes up to 3 read-only
@@ -442,7 +655,7 @@ sources, and can check its answers against the data. It has five parts.
 Cost of the extra data step on the test split: about 2.2x the input tokens and 2.1x the latency of
 plain RAG (8,605 vs 3,866 tokens; 13.7 vs 6.5 s; D27).
 
-### Proposed deployment (design proposal, not built)
+#### Proposed deployment (design proposal, not built)
 
 If this were used by a data team rather than run as an experiment:
 
@@ -462,7 +675,7 @@ If this were used by a data team rather than run as an experiment:
   worthwhile if the corpus grows by orders of magnitude. At 1,325 chunks the in-memory search
   is not the bottleneck; model calls are.
 
-### Risks specific to this setup
+#### Risks specific to this setup
 
 - One model family generates, judges and (in C4) plans, so shared blind spots are possible. The
   judge was stricter than a human, not more lenient (D22), but validation covers only 30 items.
@@ -471,7 +684,12 @@ If this were used by a data team rather than run as an experiment:
 - Documentation and data can disagree, and C4 can follow misleading data (a stored 5.4e-79 "zero"
   made an equality check match no rows). Data checks need their own review.
 
-### Prompt versioning (what we do now)
+
+<!-- Source: docs/report_drafts/21_modelops_monitoring.md @ 58d9a2b -->
+
+### 4.2 Prompt versioning and monitoring plan
+
+#### Prompt versioning (what we do now)
 
 - One file per version, `<purpose>_v<N>.txt`, in the problem's own package
   (`src/medrag/generation/prompts/`, `src/medrag_p2/prompts/`). Loaded with `load_prompt`, which
@@ -489,7 +707,7 @@ If this were used by a data team rather than run as an experiment:
   shares it. The v1 vs v2 grounding ablation is the example: v2 raised C3's dev answerable
   accuracy to 0.877 but its hallucination rate from 0.000 to 0.167 (D20).
 
-### What to monitor
+#### What to monitor
 
 Signals come from the run folders we already write, so monitoring needs no new instrumentation.
 Baselines are the final test-split values (mean over 3 repeats) unless marked dev.
@@ -507,8 +725,8 @@ Baselines are the final test-split values (mean over 3 repeats) unless marked de
 | C4 SQL errors / queries per question | `tool_calls` | 0 errors in 199 queries on dev (D23) | any sustained error rate; a no-retry planner makes this the first thing to break |
 | Cost and latency | `usage`, `latency_s` | tokens C3 3,866, C4 8,605; latency 6.5 s, 13.7 s | more than 25% above baseline |
 | Run errors and seat stops | `error`, resume events | 0 error rows in 12 test runs; 1 unexplained stop (C4 test r1, 54/55), finished by `--resume` (D27) | any stop after consecutive errors |
-| P2 blocked tool calls | `cost.blocked_tool_calls` | placeholder until #18 runs | any value above 0 is reviewed: the agent tried to read the answer key (D25) |
-| P2 tables ending in a warning | `cost.tables_with_warning` | placeholder until #18 runs | rising trend in the count (the field lists table ids; agents running out of steps, D26) |
+| P2 blocked tool calls | `cost.blocked_tool_calls` | set from the first P2 run (task 18) | any value above 0 is reviewed: the agent tried to read the answer key (D25) |
+| P2 tables ending in a warning | `cost.tables_with_warning` | set from the first P2 run (task 18) | rising trend in the count (the field lists table ids; agents running out of steps, D26) |
 
 Rows that list only test values (confidently wrong answers, citation support) have no dev
 baseline yet. A dev baseline for them needs one dev run through `scripts/p1_faithfulness.py`;
@@ -519,7 +737,7 @@ points. Treat this signal as an alarm to look at the answers, not as an estimate
 never runs on the test split: test questions are reserved for final runs (project
 research-integrity rules), so scheduled checks use the dev set and its baselines.
 
-### Drift: what can change and how we would see it
+#### Drift: what can change and how we would see it
 
 | Source of drift | How it shows | Check |
 |---|---|---|
@@ -529,7 +747,7 @@ research-integrity rules), so scheduled checks use the dev set and its baselines
 | Doc/data mismatch (the version problem itself) | conflict-question accuracy, C4's use of SQL | keep conflict questions in the dev canary set and track them separately |
 | Prompt edits | any of the above | versioning rules above; no unversioned edits |
 
-### Human review
+#### Human review
 
 - Sample weekly: low-support or abstained answers, any C4 answer that cites no document, and any
   hallucination alarm.
@@ -538,12 +756,58 @@ research-integrity rules), so scheduled checks use the dev set and its baselines
   all 15 disagreements; D22).
 - P2: anything the verifier rejects goes to `needs_human`; nothing is accepted automatically.
 
-### Limits of this plan
+#### Limits of this plan
 
 It is a design. We did not run it on a schedule or tune the thresholds, and the baselines come
 from one commit and three repeats of one model, so they measure sampling noise only. The
 citation-support check used one model that was not validated against humans. P2 baselines
 remain open until the P2 runs exist.
+
+
+## 5. Source Code
+
+The code is one Python 3.11 repository, installed with `pip install -e ".[dev,dense]"`
+(`README.md`). Each problem keeps its code, prompts, evaluation files and run folders in its
+own place (`docs/contracts.md` section 1).
+
+- `src/medrag/`: Problem 1 and the shared parts: corpus building, retrieval, the read-only SQL
+  and column-profile tools, generation (backend and prompts) and evaluation (runner, judge).
+- `src/medrag_p2/`: Problem 2 agents, tool guard, scoring, runner and prompts (D15).
+- `src/medrag_p3/`: the Bronze column profiler used by the EDA.
+- `configs/`: `base.yaml` plus one YAML per condition (`p2.yaml` for Problem 2), so parameters
+  live in config, not code.
+- `scripts/`: snapshot ingestion and verification, corpus build, Problem 1 runs, judging,
+  results tables, table profiling and Drive sync.
+- `tests/`: pytest, with no API key or network needed. CI runs pytest and a PEP 8 check
+  (99-character lines) on every pull request.
+- `docs/`: the decision log (`DECISIONS.md`, cited as D1, D2, ...), the shared formats
+  (`contracts.md`) and the data sources with their citations (`sources.md`).
+
+The data snapshot (`data/`) and the run folders (`results/`) are gitignored and shared on the
+team Drive. Every run folder holds its config, outputs and metrics, with the git commit and
+prompt hashes (`docs/contracts.md` section 9), so the numbers in this report trace to a run
+folder or a decision entry.
+
+
+## 6. Management
+
+- **Roles (project tracker, owner column).** Ryan Dsouza: repository, data download, shared
+  formats, documentation corpus, retriever and agent tools, Problem 1 evaluation set and
+  conditions. Jack Light: Bronze profiler and tabular EDA, data summary, Problem 1 report
+  section, Model Ops write-ups, decision-card demo and code cleanup. Skylar Liu: Problem 2
+  reference mapping, single- and multi-agent pipelines and final runs, slide deck. Nikhil
+  Sharma: project manager; scope, text EDA, Problem 1 final runs, embeddings, comparison
+  tables, Problem 2 report section, report compile and submission.
+- **Tracker.** One table of tasks with owner, due date, rubric section, a "done when"
+  criterion, status and the tasks each one waits on.
+- **Git.** One branch per tracker task, a pull request to `main` for every change, and a review
+  by the owner of any shared file it touches (`CLAUDE.md`, "Working together").
+- **Decision log.** Every methodological choice is a numbered entry in `docs/DECISIONS.md`,
+  marked PROPOSED until its owner accepts it.
+- **Research integrity.** Evaluation sets and reference mappings are built before the system
+  they score, gold answers are never edited to match outputs, test splits are used only for
+  final runs, and report numbers come only from run folders (`CLAUDE.md`).
+
 
 ## 7. Conclusion
 
@@ -555,27 +819,62 @@ abstentions, not invented answers, and no condition cited a passage it was not g
 checks came with a cost in traceability: their answers were less fully supported by the passages
 they cited than plain RAG answers (0.682 against 0.861). The exploratory analysis shows why
 verification matters for Silver rules: NHANES refusal codes are not just 7 and 9, NHANES zeros are
-stored as 5.4e-79, and the OMOP conversion and current documentation describe different MIMIC
-versions.
-[Problem 2 findings to come.] We scoped out conflict classification and note it as future work.
+stored as 5.4e-79 (D10), and the OMOP conversion and current documentation describe different
+MIMIC versions. Problem 2 results follow the ground-truth freeze (task 12) and the final runs
+(task 18); section 3.2 describes the design. We scoped out conflict classification and note it
+as future work.
 
 **Limitations.** The test set has 55 questions, 8 of them unanswerable. One model generates the
 answers, judges them and plans the data checks, and the judge was validated on 30 items by one
 annotator. The demo data covers 100 patients, so distribution checks are weak. The OMOP
 conversion is one team's choices, not universal truth.
 
+
 ## References
 
-- Johnson, A., Bulgarelli, L., Pollard, T., Celi, L. A., Mark, R., & Horng, S. (2023).
-  MIMIC-IV Clinical Database Demo (version 2.2). PhysioNet. https://doi.org/10.13026/dp1f-ex47
-- MIMIC-IV Clinical Database Demo (version 1.0). PhysioNet. https://doi.org/10.13026/jwtp-v091
+<!-- Copied from docs/sources.md, section Citations. -->
+
+### Data and documentation
+- Johnson, A., Bulgarelli, L., Pollard, T., Horng, S., Celi, L. A., & Mark, R. (2022).
+  MIMIC-IV Clinical Database Demo (version 1.0). PhysioNet. RRID:SCR_007345.
+  https://doi.org/10.13026/jwtp-v091
+- Johnson, A., Bulgarelli, L., Pollard, T., Horng, S., Celi, L. A., & Mark, R. (2023).
+  MIMIC-IV Clinical Database Demo (version 2.2). PhysioNet. RRID:SCR_007345.
+  https://doi.org/10.13026/dp1f-ex47
 - Kallfelz, M., Tsvetkova, A., Pollard, T., Kwong, M., Lipori, G., Huser, V., Osborn, J., Hao,
   S., & Williams, A. (2021). MIMIC-IV demo data in the OMOP Common Data Model (version 0.9).
-  PhysioNet.
-- Goldberger, A., et al. (2000). PhysioBank, PhysioToolkit, and PhysioNet. Circulation 101(23).
+  PhysioNet. RRID:SCR_007345. https://doi.org/10.13026/p1f5-7x35
+- Pollard, T., Moody, B. E., Lehman, L., Gow, B., Fernandes, C., Xie, C., Johnson, A., Mark,
+  R. G., & Heldt, T. (2026). PhysioNet as a global platform for biomedical research. Nature
+  Health. https://doi.org/10.1038/s44360-026-00096-z (the standard PhysioNet citation that
+  each project page asks for)
 - Centers for Disease Control and Prevention (CDC), National Center for Health Statistics.
   National Health and Nutrition Examination Survey Data, 2017-2018. Hyattsville, MD.
 - MIT-LCP. MIMIC website and documentation. https://github.com/MIT-LCP/mimic-website
 - OHDSI. MIMIC-IV to OMOP ETL. https://github.com/OHDSI/MIMIC
 - OHDSI. OMOP Common Data Model v5.3. https://github.com/OHDSI/CommonDataModel
-- [TODO: model and library citations: Claude Opus 5.5, bge-small-en-v1.5, DuckDB, spaCy, UMAP.]
+
+### Models, libraries and methods
+- Anthropic. Claude Opus 5.5 (model id `claude-opus-5-5`), used to generate and judge answers,
+  plan C4's SQL checks and run the P2 agents (D20, D23, D25). Models overview, Claude Platform
+  documentation.
+  https://platform.claude.com/docs/en/about-claude/models/overview (accessed 2026-12-01)
+- Xiao, S., Liu, Z., Zhang, P., Muennighoff, N., Lian, D., & Nie, J.-Y. (2023). C-Pack: Packed
+  resources for general Chinese embeddings. arXiv:2309.07597.
+  https://arxiv.org/abs/2309.07597 (the paper for the BAAI bge models; we use
+  `BAAI/bge-small-en-v1.5`, https://huggingface.co/BAAI/bge-small-en-v1.5)
+- Raasveldt, M., & Mühleisen, H. (2019). DuckDB: An embeddable analytical database. In
+  Proceedings of the 2019 International Conference on Management of Data (SIGMOD '19)
+  (pp. 1981-1984). ACM. https://doi.org/10.1145/3299869.3320212
+- Honnibal, M., Montani, I., Van Landeghem, S., & Boyd, A. (2020). spaCy: Industrial-strength
+  natural language processing in Python. https://doi.org/10.5281/zenodo.1212303 (we use the
+  `en_core_web_md` pipeline, https://spacy.io/models/en#en_core_web_md)
+- McInnes, L., Healy, J., & Melville, J. (2018). UMAP: Uniform manifold approximation and
+  projection for dimension reduction. arXiv:1802.03426. https://arxiv.org/abs/1802.03426
+- Robertson, S., & Zaragoza, H. (2009). The probabilistic relevance framework: BM25 and beyond.
+  Foundations and Trends in Information Retrieval, 3(4), 333-389.
+  https://doi.org/10.1561/1500000019
+- Cormack, G. V., Clarke, C. L. A., & Buettcher, S. (2009). Reciprocal rank fusion outperforms
+  Condorcet and individual rank learning methods. In Proceedings of the 32nd International ACM
+  SIGIR Conference on Research and Development in Information Retrieval (pp. 758-759). ACM.
+  https://doi.org/10.1145/1571941.1572114
