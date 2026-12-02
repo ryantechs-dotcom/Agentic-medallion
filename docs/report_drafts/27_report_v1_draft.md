@@ -14,7 +14,8 @@ ADSP 32018, NLP and Agentic AI, University of Chicago. December 2026.
 > - The text cites decision-log entries (D10, D20-D27) that live in `docs/DECISIONS.md`; decide
 >   whether to keep them, add an appendix, or cite the run folders instead.
 > - References need model and library citations (Claude, bge-small-en-v1.5, DuckDB, spaCy, UMAP).
-> - Sections 5 and 6 come from PRs #32 and #26, which were not merged when this was assembled.
+> - Sections 2 and 6 were re-synced with main after PRs #26, #34 and #37 merged (Ryan,
+>   2026-12-01). Section 5 comes from PR #32 (still open); re-sync it if that PR changes.
 
 ## Abstract
 
@@ -25,9 +26,10 @@ columns and a 1,270-record documentation corpus. In Problem 1, a model that retr
 documentation and runs read-only SQL checks answers 0.851 of the 47 answerable test questions
 correctly (mean of three repeats), against 0.702 for retrieval alone, 0.766 when handed the right
 document whole, and 0.645 closed book. The gain is concentrated in questions where documentation
-and data disagree. No condition hallucinated on the 8 unanswerable test questions, though that is
-too few to separate them. Problem 2 compares single- and multi-agent schema mapping [results to
-come]. A conflict classifier (Problem 3) was scoped out.
+and data disagree. None of the three conditions run on the 8 unanswerable test questions
+(closed book, retrieval, retrieval with SQL checks) hallucinated, though that is too few to
+separate them. Problem 2 compares single- and multi-agent schema mapping [results to come]. A
+conflict classifier (Problem 3) was scoped out.
 
 ## 1. Introduction
 
@@ -41,7 +43,7 @@ Our research question is whether large language models can help build these laye
 specifically whether **retrieving documentation and then verifying it against the actual data**
 works better than documentation alone or the model's own knowledge. Our test bed is one messy
 source (MIMIC-IV demo, v1.0), the same patients converted by another team to the OMOP standard
-(the answer key for mapping), and a documentation-heavy survey (NHANES). The documentation and
+(the reference mapping), and a documentation-heavy survey (NHANES). The documentation and
 the data deliberately disagree in places: the OMOP demo was built from MIMIC v1.0, while current
 MIMIC documentation describes v2.x.
 
@@ -153,7 +155,7 @@ field headers ("SAS label", "English text", "value description"), and OMOP field
 schema attributes ("cdmdatatype integer", "fktablename"). Only NHANES narratives carry topical
 phrases ("blood pressure", "sample weights"). Nouns and proper nouns are 43% of tokens in NHANES
 variable records, 46% in NHANES narratives and OMOP fields, 40% in OMOP tables and 36% in MIMIC
-sections; NHANES variable records are number-heavy (12.4% numerals versus 1 to 4% elsewhere).
+sections; NHANES variable records are number-heavy (12.4% numerals versus under 4% elsewhere).
 Because variable records are mostly template text and codes, dense retrieval alone may match
 headers rather than meaning, which is one argument for the hybrid BM25 + dense retriever used in
 Problem 1. Entity labels are of little use: NHANES variable records contain 299 DATE, 286 TIME
@@ -504,9 +506,9 @@ Baselines are the final test-split values (mean over 3 repeats) unless marked de
 | Retrieval quality | recall@5, MRR on dev | hybrid structure: 0.754, 0.649 (D21) | drop after any corpus or index rebuild |
 | C4 SQL errors / queries per question | `tool_calls` | 0 errors in 199 queries on dev (D23) | any sustained error rate; a no-retry planner makes this the first thing to break |
 | Cost and latency | `usage`, `latency_s` | tokens C3 3,866, C4 8,605; latency 6.5 s, 13.7 s | more than 25% above baseline |
-| Run errors and seat stops | `error`, resume events | 0 errors in 12 test runs | any stop after consecutive errors |
-| P2 blocked tool calls | `blocked_tool_calls` | placeholder until #18 runs | any value above 0 is reviewed: the agent tried to read the answer key (D25) |
-| P2 tables ending in a warning | `cost.tables_with_warning` | placeholder until #18 runs | rising trend (agents running out of steps, D26) |
+| Run errors and seat stops | `error`, resume events | 0 error rows in 12 test runs; 1 unexplained stop (C4 test r1, 54/55), finished by `--resume` (D27) | any stop after consecutive errors |
+| P2 blocked tool calls | `cost.blocked_tool_calls` | placeholder until #18 runs | any value above 0 is reviewed: the agent tried to read the answer key (D25) |
+| P2 tables ending in a warning | `cost.tables_with_warning` | placeholder until #18 runs | rising trend in the count (the field lists table ids; agents running out of steps, D26) |
 
 Rows that list only test values (confidently wrong answers, citation support) have no dev
 baseline yet. A dev baseline for them needs one dev run through `scripts/p1_faithfulness.py`;
@@ -552,8 +554,9 @@ multi-hop and data-dependent questions, at about twice the tokens and latency. E
 abstentions, not invented answers, and no condition cited a passage it was not given. The data
 checks came with a cost in traceability: their answers were less fully supported by the passages
 they cited than plain RAG answers (0.682 against 0.861). The exploratory analysis shows why
-verification matters for Silver rules: NHANES refusal codes are not just 7 and 9, zeros are stored
-as 5.4e-79, and the OMOP conversion and current documentation describe different MIMIC versions.
+verification matters for Silver rules: NHANES refusal codes are not just 7 and 9, NHANES zeros are
+stored as 5.4e-79, and the OMOP conversion and current documentation describe different MIMIC
+versions.
 [Problem 2 findings to come.] We scoped out conflict classification and note it as future work.
 
 **Limitations.** The test set has 55 questions, 8 of them unanswerable. One model generates the
