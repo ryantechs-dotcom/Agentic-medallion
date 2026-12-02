@@ -30,7 +30,7 @@ Baselines are the final test-split values (mean over 3 repeats) unless marked de
 
 | Signal | Field | Baseline | Proposed alert |
 |---|---|---|---|
-| Answerable accuracy (canary: dev set) | `metrics.json` | C3 0.702, C4 0.851 (test; D27) | drop beyond the observed repeat range (C1 0.022, C2 0.042; C3/C4 range 0) for two runs in a row |
+| Answerable accuracy (canary: dev set only) | `metrics.json` | dev: C3 0.862, C4 0.954 (D23, C3 re-run vs C4). Test, for reference: C3 0.702, C4 0.851 (D27) | a drop of at least 2 questions (the larger of that and the observed repeat range: C1 0.022, C2 0.042, C3/C4 0) on two runs in a row |
 | Hallucination rate on unanswerable questions | `metrics.json` | 0.000 on test (n = 8); dev C3 0.167, C4 0.250 (n = 12) | any rise over the dev baseline |
 | Confidently wrong answers | verdict mix | incorrect share C3 0.021, C4 0.007 | doubling |
 | Abstention on answerable questions | verdict mix | C3 0.156, C4 0.064 | change in either direction by more than 0.05; a jump means retrieval or the prompt changed |
@@ -45,8 +45,9 @@ Baselines are the final test-split values (mean over 3 repeats) unless marked de
 | P2 tables ending in a warning | `cost.tables_with_warning` | placeholder until #18 runs | rising trend (agents running out of steps, D26) |
 
 The unanswerable set is small (8 test, 12 dev), so a single question moves the rate by 8 to 12
-points. Treat this signal as an alarm to look at the answers, not as an estimate. Test questions
-are reserved for final runs, so scheduled checks use the dev set.
+points. Treat this signal as an alarm to look at the answers, not as an estimate. The canary
+never runs on the test split: test questions are reserved for final runs (project
+research-integrity rules), so scheduled checks use the dev set and its baselines.
 
 ## Drift: what can change and how we would see it
 
