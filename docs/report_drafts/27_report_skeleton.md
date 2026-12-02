@@ -2,7 +2,8 @@
      Ryan on 2026-12-01 from the tracker (00_admin/project_tracker.xlsx on the Drive, as of
      that afternoon), docs/report_drafts/ on main (d495ded), open PRs #25-#27, Drive 07_report/
      and docs/sources.md. Refreshed 2026-12-01 evening against main at 3e5f381 (PRs #25, #27
-     and #30 merged). It holds facts only: no numbers, and no prose for other owners'
+     and #30 merged). Refreshed again 2026-12-01 late against main at ee45e2f (PRs #26, #34
+     and #37 merged; compile draft in PR #36). It holds facts only: no numbers, and no prose for other owners'
      sections. The compile owner decides how to use it. -->
 
 # Report skeleton: sections, sources and status
@@ -25,12 +26,12 @@ have the text section merged in PR #27.
 
 | Item | Source | Status |
 |---|---|---|
-| Title, author names (Ryan, Skylar, Jack, Nikhil) | team | not started |
-| Abstract | written at compile time, from the sections below | not started |
+| Title, author names (Ryan, Skylar, Jack, Nikhil) | team; draft in `docs/report_drafts/27_report_v1_draft.md` | PR #36 (Jack's offer; Nikhil decides) |
+| Abstract | written at compile time, from the sections below; draft in the same file | PR #36 (Jack's offer; needs P2 results) |
 | Table of contents | generated at compile time | not started |
-| Introduction / research question | `docs/PROJECT_CONTEXT.md` (research framing), `CLAUDE.md` (research question). No tracker task covers it. | not started |
-| Conclusion | written at compile time | not started |
-| References | `docs/sources.md`, section "Citations" (MIMIC-IV demo v1.0 and v2.2, MIMIC-IV OMOP demo v0.9, PhysioNet, NHANES 2017-2018, MIMIC website docs, OHDSI MIMIC ETL, OMOP CDM v5.3). Add model and library citations as needed. | partial |
+| Introduction / research question | `docs/PROJECT_CONTEXT.md` (research framing), `CLAUDE.md` (research question). No tracker task covers it. Draft in the same file | PR #36 (Jack's offer) |
+| Conclusion | written at compile time; draft in the same file | PR #36 (Jack's offer; needs P2 results) |
+| References | `docs/sources.md`, section "Citations" (MIMIC-IV demo v1.0 and v2.2, MIMIC-IV OMOP demo v0.9, PhysioNet, NHANES 2017-2018, MIMIC website docs, OHDSI MIMIC ETL, OMOP CDM v5.3). Add model and library citations as needed. | partial (PR #36 lists them; model and library citations still TODO) |
 
 ## 1. Data and EDA (rubric: EDA)
 
@@ -39,7 +40,7 @@ have the text section merged in PR #27.
 | Data sources and licenses | 3, Ryan | `docs/sources.md`; "Sources" in `26_eda_data_summary.md` | main | none |
 | RAG corpus | 5, Ryan | `docs/DECISIONS.md` D13; Drive `02_corpus/v1/` manifest | main (decision log only) | none |
 | Tabular data summary | 8, 26, Jack | `docs/report_drafts/26_eda_data_summary.md` | main | none for the tabular part |
-| Text-EDA summary | 10, 26, Jack (numbers from Nikhil's notebook) | text section of `docs/report_drafts/26_eda_data_summary.md` | main (PR #27) | source-comment touch-ups in PR #34 |
+| Text-EDA summary | 10, 26, Jack (numbers from Nikhil's notebook) | text section of `docs/report_drafts/26_eda_data_summary.md` | main (PR #27, follow-up #34) | none |
 | Notebooks behind both | 8 Jack, 10 Nikhil | `notebooks/tabular_eda.ipynb`, `notebooks/text_eda.ipynb` | main | none |
 | Embeddings, similarity heatmap, output inspection | 22, Nikhil | none yet. bge UMAP and heatmap figures exist in Drive `04_results/p3/2026-12-01_p3_eda_text_rerun/` | not started | "Figures + short table of model failures" |
 
@@ -62,7 +63,7 @@ wait on it.
 | P2 ground truth | 12, Skylar | `eval/p2/p2_ground_truth_draft.csv`, `p2_ground_truth_draft_review.md`, D24 | main (draft, not frozen) | review 77 rows, settle two counts, freeze, sha256 in D24, Nikhil review |
 | Agent design (single and multi) | 14, 15, Skylar | D25, D26; `src/medrag_p2/` | main (code and decision log) | Skylar to check PRs #21 and #22 |
 | P2 final runs and results table | 18, Skylar | `scripts/p2_results_table.py`; Drive `04_results/p2/` (empty) | not started | blocked by task 12 |
-| P2 report section | 25, Skylar | none | not started | "Draft from D24/D25 now; results after #18" |
+| P2 report section | 25, Nikhil (from Skylar 2026-12-01; Skylar reviews) | none; placeholder section 4 in PR #36 | not started | draft approach, prompts and design from D24-D26 now; results after #18 |
 
 ## 4. Comparison across approaches (rubric: Model Training & Eval)
 
@@ -74,9 +75,9 @@ wait on it.
 
 | Section | Task, owner | Draft source | Status | Open (tracker) |
 |---|---|---|---|---|
-| Deployment architecture diagram and write-up | 20, Jack | `docs/report_drafts/20_modelops_deployment.md` on `jack/20-21-modelops-monitoring` | PR #26 | Ryan's review comments; P2 baselines are placeholders until task 18 |
-| Prompt versioning and monitoring plan | 21, Jack | `docs/report_drafts/21_modelops_monitoring.md`, same branch | PR #26 | same as above |
-| Human-in-the-loop decision-card demo | 19, Skylar | none | not started | needs `needs_human` specs from a real multi-agent run (task 18 dev runs) |
+| Deployment architecture diagram and write-up | 20, Jack | `docs/report_drafts/20_modelops_deployment.md` | main (PR #26) | P2 baselines are placeholders until task 18 |
+| Prompt versioning and monitoring plan | 21, Jack | `docs/report_drafts/21_modelops_monitoring.md` | main (PR #26, follow-up #37) | same as above |
+| Human-in-the-loop decision-card demo | 19, Jack (from Skylar 2026-12-01; Skylar reviews) | `src/medrag_p2/decision_card.py` on `jack/19-decision-card-demo` | PR #33 | demo on a mock spec; real cards need `needs_human` specs from task 18 dev runs |
 
 ## 6. Source code (rubric: Source Code)
 
