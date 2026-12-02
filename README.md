@@ -16,10 +16,12 @@ docs/                     context, P1 plan, architecture, decisions, contracts.m
 scripts/ingest_data.py    builds data/ from public sources (snapshot owner only)
 scripts/make_snapshot.py  freezes data/ into a versioned zip + checksum; verifies downloads
 scripts/build_corpus.py   builds corpus/corpus_v1.jsonl from data/docs (see RAG corpus)
+scripts/profile_tables.py column profile of every Bronze table (EDA, tracker #7)
 scripts/sync_drive.py     copies results/ and eval/ to Google Drive (see Syncing)
 scripts/legacy/           the unpinned ingest script that built snapshot v1 (provenance only)
 src/medrag/               project code: corpus, retrieval, verify, generation, evaluation
-src/medrag_p2/            Problem 2 code: schema-mapping agents and their prompts (Skylar)
+src/medrag_p2/            Problem 2 code: schema-mapping agents, prompts, decision cards (Skylar)
+src/medrag_p3/            Bronze column profiler only (Problem 3 was scoped out, D28)
 eval/                     evaluation question set (questions_template.csv shows the schema)
 tests/                    pytest; no API key or network needed
 notebooks/                exploration only, never imported by src/
@@ -35,9 +37,16 @@ data/                     frozen snapshot - gitignored, never edited
    into the repo root (not a synced Drive folder).
 3. Verify: `python scripts/make_snapshot.py --verify data_snapshot_v1_<date>.zip`
 4. Unzip at the repo root so you have `./data/project.duckdb`.
-5. Copy `.env.example` to `.env`. P1 model runs need no API key: they use headless Claude Code
+5. Get the RAG corpus (gitignored): download `corpus_v1.jsonl` and `corpus_v1.manifest.json` from
+   Drive `02_corpus/v1/` into `corpus/`, or build it with `python scripts/build_corpus.py` and
+   check with `python scripts/build_corpus.py --check` (see "RAG corpus"). Every P1 and P2
+   dry run below needs it.
+6. Copy `.env.example` to `.env`. P1 model runs need no API key: they use headless Claude Code
    (`claude -p`) on your own Claude seat, so install Claude Code and log in once (see "Running
    Problem 1").
+
+Optional, for `notebooks/text_eda.ipynb`: `pip install -e ".[eda]"` and
+`python -m spacy download en_core_web_md`.
 
 Quick check: `pytest` (the snapshot test confirms all expected schemas open read-only), or
 ```python
@@ -59,11 +68,13 @@ Details and decision numbering: `CLAUDE.md` "Working together (git)".
 
 ## Running Problem 1
 Model, effort and backend are fixed in `configs/base.yaml` (`generation`); each condition has a
-small file (`configs/c1_closed_book.yaml`, `c2_long_context.yaml`, `c3_rag.yaml`).
+small file (`configs/c1_closed_book.yaml`, `c2_long_context.yaml`, `c3_rag.yaml`,
+`c4_rag_verify.yaml`).
 ```
 python scripts/run_p1.py --condition c1_closed_book --backend fake   # dry run, no model calls
 python scripts/run_p1.py --condition c1_closed_book --limit 5        # smoke test on 5 dev rows
 python scripts/run_p1.py --condition c3_rag                          # full dev split
+python scripts/run_p1.py --condition c4_rag_verify                   # RAG + read-only SQL checks
 python scripts/judge_p1.py results/<run folder>                      # accuracy -> metrics.json
 ```
 - The `claude_cli` backend runs `claude -p` with built-in tools, CLAUDE.md, skills, hooks and
@@ -72,6 +83,34 @@ python scripts/judge_p1.py results/<run folder>                      # accuracy 
 - A run writes each answer as it finishes and stops after 3 errors in a row (usage limit,
   network). Re-run the same command with `--resume` to finish it.
 - The test split is refused unless `--confirm-test` is given (final runs only).
+- `c3_rag` and `c4_rag_verify` use dense retrieval, so their dry runs need
+  `pip install -e ".[dense]"`; `c1_closed_book`, `c2_long_context` and the Problem 2 dry runs
+  do not.
+
+**Report numbers.** After the 3 test repeats of each condition (judged with `judge_p1.py`):
+```
+python scripts/p1_results_table.py # results/<date>_p1_test_summary/: mean (min-max) per condition
+python scripts/p1_faithfulness.py  # results/<date>_p1_test_faithfulness/: hallucination, citations
+```
+Both read the run folders and refuse mixed commits, dirty trees or incomplete runs; every
+reported number comes from their `table.md`.
+
+## Running Problem 2
+One config for both architectures, `configs/p2.yaml`. Real runs need the frozen ground truth
+(`eval/p2/p2_ground_truth.csv`, D16), a clean tree, and `--confirm-test` for the test split.
+```
+python -m medrag_p2.run --arch multi --split dev --backend fake   # dry run, no model calls
+python -m medrag_p2.run --arch single --split dev --repeat 1      # real run (needs the freeze)
+python -m medrag_p2.run --arch multi --split dev --resume         # redo failed tables
+python scripts/p2_results_table.py --split test                   # final table from run folders
+python -m medrag_p2.decision_card --mock                          # decision-card demo (task 19)
+```
+Details: `src/medrag_p2/CLAUDE.md`, `docs/DECISIONS.md` D24-D26.
+
+## Exploration (EDA)
+`python scripts/profile_tables.py` writes a column profile of every Bronze table to
+`results/<date>_p3_profile/`; `notebooks/tabular_eda.ipynb` reads it. `notebooks/text_eda.ipynb`
+(corpus text and eval set) needs the `eda` extra above. Run both from the repo root.
 
 **Adding a backend.** A backend is one function `complete(system, user, schema, settings)` in
 `src/medrag/generation/llm.py`, registered in `BACKENDS`. It returns `{"data", "usage",
@@ -94,9 +133,10 @@ here. Its root `README.md` explains the layout: `00_admin/`, `01_data_snapshots/
 spec) into `corpus/corpus_v1.jsonl`: one section-level record per NHANES variable or narrative
 section, MIMIC heading, and OMOP table or field (format: `docs/contracts.md` section 2;
 decisions: `docs/DECISIONS.md` D13). It also writes `corpus_v1.manifest.json` with counts and
-the sha256. The build needs no network and is byte-identical for the same snapshot;
-`--check` confirms that. If you'd rather not rebuild, download both files from Drive
-`02_corpus/v1/`. Snapshot owner, after a build:
+the sha256. The build needs no network and is byte-identical for the same snapshot on every
+operating system (files are ordered by lower-cased name); `--check` confirms that. If you'd
+rather not rebuild, download both files from Drive `02_corpus/v1/`. Snapshot owner, after a
+build:
 `rclone copy corpus/ gdrive:02_corpus/v1/ --checksum`.
 
 ## Syncing results/ and eval/ to Google Drive

@@ -238,14 +238,21 @@ def assign_ids(records: list[dict]) -> list[dict]:
     return records
 
 
+def doc_files(directory: Path, pattern: str) -> list[Path]:
+    """Files matching `pattern`, ordered by lower-cased name. `sorted(Path.glob(...))` is
+    case-insensitive on Windows and case-sensitive on macOS and Linux, so it put BPX_J before
+    BPXO_J on one and after on the other and the corpus sha256 differed by operating system."""
+    return sorted(directory.glob(pattern), key=lambda path: path.name.lower())
+
+
 def load_all(data_dir: Path) -> list[dict]:
     """Every corpus record from <data_dir>/docs, in a fixed order: NHANES, MIMIC, OMOP."""
     docs_dir = data_dir / "docs"
     records: list[dict] = []
-    for path in sorted((docs_dir / "nhanes").glob("*.htm")):
+    for path in doc_files(docs_dir / "nhanes", "*.htm"):
         records += load_nhanes(path, docs_dir)
     includes = load_mimic_includes(data_dir / MIMIC_DOCS_ZIP)
-    for path in sorted((docs_dir / "mimic").glob("*.md")):
+    for path in doc_files(docs_dir / "mimic", "*.md"):
         records += load_mimic(path, docs_dir, includes)
     omop = docs_dir / "omop"
     records += load_omop(omop / OMOP_TABLE_CSV, omop / OMOP_FIELD_CSV, docs_dir)
