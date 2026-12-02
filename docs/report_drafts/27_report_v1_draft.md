@@ -390,7 +390,7 @@ through one seat, not a bare API call (D20); C4's SQL planner has no retry; gold
 reflect the team's reading of the docs (an acceptable-alternative judgment applies).
 
 
-<!-- Source: docs/report_drafts/25_p2_report_section.md @ d8ebc87 (this branch; design only) -->
+<!-- Source: docs/report_drafts/25_p2_report_section.md @ 778985a (this branch; design only) -->
 
 ### 3.2 Problem 2: schema mapping, single agent versus multi-agent
 
