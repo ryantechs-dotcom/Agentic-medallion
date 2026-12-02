@@ -63,6 +63,12 @@ wait on it.
 | P2 final runs and results table | 18, Skylar | `scripts/p2_results_table.py`; Drive `04_results/p2/` (empty) | not started | blocked by task 12 |
 | P2 report section | 25, Skylar | none | not started | "Draft from D24/D25 now; results after #18" |
 
+## 3a. Problem 3: conflict classification, scoped out
+
+| Section | Task, owner | Draft source | Status | Open (tracker) |
+|---|---|---|---|---|
+| P3 scoped-out paragraph | D28 / issue #31, Jack | `docs/report_drafts/31_p3_scoped_out.md` | on main after this PR | none |
+
 ## 4. Comparison across approaches (rubric: Model Training & Eval)
 
 | Section | Task, owner | Draft source | Status | Open (tracker) |
@@ -96,9 +102,7 @@ wait on it.
 
 ## Not covered by any tracker task
 
-- **Problem 3 (conflict classification, Jack).** Proposed as scoped out (issue #31, decision entry
-  D-next). The report paragraph is `docs/report_drafts/31_p3_scoped_out.md`, to sit after the
-  Problem 2 section. If the team keeps P3 instead, drop it and re-plan.
+- **Problem 3 (conflict classification, Jack).** Scoped out; see section 3a (issue #31, D28).
 - **Introduction / research question.** It falls under the front matter above, and no task owns
   it.
 - **Task 16** doesn't exist in the tracker; the numbering skips from 15 to 17.
