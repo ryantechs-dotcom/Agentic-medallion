@@ -65,6 +65,12 @@ wait on it.
 | P2 final runs and results table | 18, Skylar | `scripts/p2_results_table.py`; Drive `04_results/p2/` (empty) | not started | blocked by task 12 |
 | P2 report section | 25, Nikhil (from Skylar 2026-12-01; Skylar reviews) | none; placeholder section 4 in PR #36 | not started | draft approach, prompts and design from D24-D26 now; results after #18 |
 
+## 3a. Problem 3: conflict classification, scoped out
+
+| Section | Task, owner | Draft source | Status | Open (tracker) |
+|---|---|---|---|---|
+| P3 scoped-out paragraph | D28 / issue #31, Jack | `docs/report_drafts/31_p3_scoped_out.md` | on main after this PR | none |
+
 ## 4. Comparison across approaches (rubric: Model Training & Eval)
 
 | Section | Task, owner | Draft source | Status | Open (tracker) |
@@ -98,10 +104,7 @@ wait on it.
 
 ## Not covered by any tracker task
 
-- **Problem 3 (conflict classification, Jack).** `CLAUDE.md` and `docs/PROJECT_CONTEXT.md` list
-  it, but the tracker has no P3 task and no P3 report section. `src/medrag_p3/` holds only the
-  Bronze profiler, `eval/p3/` doesn't exist, and the deck has a P3 slide. The team should decide
-  whether the report has a P3 section.
+- **Problem 3 (conflict classification, Jack).** Scoped out; see section 3a (issue #31, D28).
 - **Introduction / research question.** It falls under the front matter above, and no task owns
   it.
 - **Task 16** doesn't exist in the tracker; the numbering skips from 15 to 17.
