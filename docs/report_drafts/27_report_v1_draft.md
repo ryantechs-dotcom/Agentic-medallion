@@ -48,7 +48,8 @@ handed the right document whole (C2), and 0.645 closed book (C1). The gain is co
 questions where documentation and data disagree. None of C1, C3 and C4 hallucinated on the 8
 unanswerable test questions (C2 is not run on them), though that is too few to separate them.
 Problem 2 compares single- and multi-agent schema mapping; its results follow the ground-truth
-freeze (task 12) and the final runs (task 18). A conflict classifier (Problem 3) was scoped out.
+freeze (task 12) and the final runs (task 18). A conflict classifier (Problem 3) was scoped
+out (D28).
 
 
 ## 1. Introduction
@@ -70,12 +71,12 @@ MIMIC documentation describes v2.x.
 We study two comparisons. Problem 1 asks whether retrieval, and then data verification, improves
 answers to documentation questions. Problem 2 asks whether a multi-agent pipeline that verifies
 proposals against the data maps source columns to OMOP better than a single agent. A third
-comparison, conflict classification, was scoped out (section 3.3). Section 2 describes the data,
-sections 3.1 and 3.2 the two comparisons, section 4 how the system would be run and monitored,
-sections 5 and 6 the source code and how we ran the project, and section 7 concludes.
+comparison, conflict classification, was scoped out (section 3.3, D28). Section 2 describes the
+data, sections 3.1 and 3.2 the two comparisons, section 4 how the system would be run and
+monitored, sections 5 and 6 the source code and how we ran the project, and section 7 concludes.
 
 
-<!-- Source: docs/report_drafts/26_eda_data_summary.md @ 58d9a2b -->
+<!-- Source: docs/report_drafts/26_eda_data_summary.md @ 00f13f1 -->
 
 ## 2. EDA: data and exploratory analysis
 
@@ -247,10 +248,10 @@ Profile run `2026-11-10_p3_profile` (code commit `980202f`, data snapshot v1, co
 ## 3. Model Training & Eval
 
 Problem 1 (section 3.1) and Problem 2 (section 3.2) are the two comparisons. Problem 3
-(section 3.3) was planned and scoped out.
+(section 3.3) was planned and scoped out (D28).
 
 
-<!-- Source: docs/report_drafts/24_p1_report_section.md @ 58d9a2b -->
+<!-- Source: docs/report_drafts/24_p1_report_section.md @ 00f13f1 -->
 
 ### 3.1 Problem 1: retrieval for documentation questions
 
@@ -572,7 +573,7 @@ The test results come from the task 18 runs (three per architecture, per the tra
 that freeze, written to `results/<date>_p2_<condition>/` like every other run.
 
 
-<!-- Source: docs/report_drafts/31_p3_scoped_out.md @ c32fb08 (head of PR #32, not merged yet) -->
+<!-- Source: docs/report_drafts/31_p3_scoped_out.md @ 00f13f1 -->
 
 ### 3.3 Problem 3: conflict classification (scoped out)
 
@@ -582,14 +583,17 @@ project plan, and with Problem 2 still waiting on its ground-truth freeze, the r
 went there. We also had too little to train on: the only labelled conflicts are the 23 Problem 1
 conflict questions, of which the 9 test questions must stay out of training.
 
-We kept the design and the evidence. The conflict types (version mismatch, document versus data,
-inconsistent documents, data as loaded, data only) and the entered / stored / reported framing
-already organise our conflict questions and data findings. The Problem 1 result shows why
-conflicts matter: on conflict questions, checking the data raised accuracy from 0.333 (RAG) to
-0.704 (RAG with SQL checks), the largest gain of any question type. Conflicts we found while
-profiling and mapping include renumbered lab item IDs and dropped procedure codes between MIMIC
-releases, procedure dates taken from the wrong column, diagnoses landing in two OMOP tables
-(D24), NHANES zeros stored as 5.4e-79 (D10), and refusal codes that are not always 7 and 9.
+We kept the design and evidence. The 23 Problem 1 conflict questions use the conflict
+types (version mismatch, document versus data, inconsistent documents, data as loaded, data
+only), and the label format (`docs/contracts.md` section 8) keeps the entered / stored /
+reported origin as a field for routing each conflict to a reviewer. The Problem 1 result
+shows why conflicts matter: on conflict questions, checking the data raised accuracy from
+0.333 (RAG) to 0.704 (RAG with SQL checks; D27), the largest gain of any question type.
+Conflicts we found while profiling and mapping include renumbered lab item IDs between MIMIC
+releases, procedure codes the OMOP conversion drops, procedure dates taken from the wrong
+column, some diagnoses landing in two OMOP tables (D24), NHANES zeros stored as 5.4e-79
+(D10), and refusal codes that are not always 7 and 9 (EDA data summary,
+`docs/report_drafts/26_eda_data_summary.md`).
 
 **Future work.** Generate labelled conflicts by controlled corruption (renamed, repurposed or
 mismatched fields), then compare a fine-tuned DistilBERT with a few-shot LLM on macro-F1, a
@@ -598,7 +602,7 @@ per-class confusion matrix, cost and latency.
 
 ## 4. Model Ops
 
-<!-- Source: docs/report_drafts/20_modelops_deployment.md @ 58d9a2b -->
+<!-- Source: docs/report_drafts/20_modelops_deployment.md @ 00f13f1 -->
 
 ### 4.1 Deployment architecture
 
@@ -685,7 +689,7 @@ If this were used by a data team rather than run as an experiment:
   made an equality check match no rows). Data checks need their own review.
 
 
-<!-- Source: docs/report_drafts/21_modelops_monitoring.md @ 58d9a2b -->
+<!-- Source: docs/report_drafts/21_modelops_monitoring.md @ 00f13f1 -->
 
 ### 4.2 Prompt versioning and monitoring plan
 
@@ -821,8 +825,8 @@ they cited than plain RAG answers (0.682 against 0.861). The exploratory analysi
 verification matters for Silver rules: NHANES refusal codes are not just 7 and 9, NHANES zeros are
 stored as 5.4e-79 (D10), and the OMOP conversion and current documentation describe different
 MIMIC versions. Problem 2 results follow the ground-truth freeze (task 12) and the final runs
-(task 18); section 3.2 describes the design. We scoped out conflict classification and note it
-as future work.
+(task 18); section 3.2 describes the design. We scoped out conflict classification (D28) and note
+it as future work.
 
 **Limitations.** The test set has 55 questions, 8 of them unanswerable. One model generates the
 answers, judges them and plans the data checks, and the judge was validated on 30 items by one
