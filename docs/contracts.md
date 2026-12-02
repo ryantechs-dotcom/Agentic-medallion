@@ -173,7 +173,7 @@ target_field)`. Validate with `medrag.contracts.validate(spec, "p2_spec")`.
 
 The run id comes from the results folder name, so specs don't repeat it.
 
-## 8. P3 conflict label (Jack - PROPOSED draft)
+## 8. P3 conflict label (Jack - not used: P3 scoped out, D28; kept as the design)
 One row per labeled example (`p3_labels.csv` or JSONL):
 
 | field | type | meaning |

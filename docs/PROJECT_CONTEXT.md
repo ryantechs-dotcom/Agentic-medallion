@@ -25,7 +25,7 @@ documentation alone or the model's own knowledge.
 |---|---|---|---|
 | 1 | RAG vs. non-RAG for answering documentation questions | Ryan | Gold Q&A set built from the docs (+ SQL checks) |
 | 2 | Schema mapping: single-agent vs. multi-agent | Skylar | MIMIC-IV demo -> OMOP CDM conversion + OHDSI ETL mappings |
-| 3 | Conflict classification | Jack | Labeled conflicts surfaced in 1 and 2 |
+| 3 | Conflict classification (scoped out, D28) | Jack | Labeled conflicts surfaced in 1 and 2 |
 
 Nikhil runs EDA and is evaluation lead / project manager. Skylar is the subject-matter expert who
 independently validates a sample of gold answers (report inter-annotator agreement).
