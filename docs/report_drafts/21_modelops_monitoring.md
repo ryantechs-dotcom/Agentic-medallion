@@ -40,9 +40,9 @@ Baselines are the final test-split values (mean over 3 repeats) unless marked de
 | Retrieval quality | recall@5, MRR on dev | hybrid structure: 0.754, 0.649 (D21) | drop after any corpus or index rebuild |
 | C4 SQL errors / queries per question | `tool_calls` | 0 errors in 199 queries on dev (D23) | any sustained error rate; a no-retry planner makes this the first thing to break |
 | Cost and latency | `usage`, `latency_s` | tokens C3 3,866, C4 8,605; latency 6.5 s, 13.7 s | more than 25% above baseline |
-| Run errors and seat stops | `error`, resume events | 0 errors in 12 test runs | any stop after consecutive errors |
-| P2 blocked tool calls | `blocked_tool_calls` | placeholder until #18 runs | any value above 0 is reviewed: the agent tried to read the answer key (D25) |
-| P2 tables ending in a warning | `cost.tables_with_warning` | placeholder until #18 runs | rising trend (agents running out of steps, D26) |
+| Run errors and seat stops | `error`, resume events | 0 error rows in 12 test runs; 1 unexplained stop (C4 test r1, 54/55), finished by `--resume` (D27) | any stop after consecutive errors |
+| P2 blocked tool calls | `cost.blocked_tool_calls` | placeholder until #18 runs | any value above 0 is reviewed: the agent tried to read the answer key (D25) |
+| P2 tables ending in a warning | `cost.tables_with_warning` | placeholder until #18 runs | rising trend in the count (the field lists table ids; agents running out of steps, D26) |
 
 Rows that list only test values (confidently wrong answers, citation support) have no dev
 baseline yet. A dev baseline for them needs one dev run through `scripts/p1_faithfulness.py`;
