@@ -627,18 +627,37 @@ starting with "Refused" or "Don't know" counted. Two other labels looked like no
     (`lk_meas_labevents.sql`) is clear and could be added with a stated tolerance later.
 - **Data findings** (P3 conflict candidates, and examples for the report):
   - Lab itemid renumbering, above (version mismatch between the OMOP demo and MIMIC v1.0).
-  - All 401 ICD-9 procedures and 16 ICD-10 procedures are missing from the demo: only codes
-    with a Procedure-domain concept are kept (silent data loss, 58% of `procedures_icd`).
+  - All 401 ICD-9 procedures and 16 of 321 ICD-10 procedures (matched on visit + code) are
+    missing from the demo (silent data loss, 58% of `procedures_icd`). 10 of the 16 have codes
+    with no Procedure-domain concept. The other 6 (`02HV33Z`, `3E0G76Z`, `5A1D70Z` x4) have
+    codes the demo keeps elsewhere, so the domain filter doesn't explain them; they fit the
+    release mismatch, like the lab itemids.
   - `procedures_icd.chartdate` is ignored; procedure dates are the admission's discharge
-    time (matches `chartdate` for 3 of 337 rows).
+    time (matches `chartdate` for 3 of the 305 procedure rows from `procedures_icd`; the
+    other 32 rows of type 32821 are CPT codes from `hcpcsevents`).
   - Diagnosis codes route by concept domain and are not exclusive: 35 diagnosis entries
     (visit + code; 13 distinct codes) land in both `condition_occurrence` and
     `observation`. Condition source values are space-padded.
   - Cross-table derived values (e.g. admission times dating conditions and procedures) are
     noted on the row, not given rows of their own; the ground truth scores each source
     column's own targets.
-- **Still to do for tracker #12:** Skylar's review of all 77 rows, then freeze as
-  `eval/p2/p2_ground_truth.csv` with its sha256 here, then Nikhil's review.
+- **Skylar's review (2026-12-02), before any agent run** (`results/` and Drive `04_results/p2/`
+  hold no P2 run):
+  - Alternatives: P2-051 keeps only `condition_occurrence.condition_status_concept_id`
+    (`condition_type` is provenance, not rank); P2-065 keeps only `drug_exposure.sig`
+    (`quantity` is already filled from `form_val_disp`, P2-067). The other judgment calls
+    (P2-007, 023, 026, 031, 032, 054, 066, 076) stay as drafted.
+  - Checks: P2-001 and P2-009 count the source table instead of a hard-coded 100 / 275;
+    P2-027 also checks WHITE -> 8527 and BLACK/AFRICAN AMERICAN -> 8516.
+  - Notes corrected after re-running their counts: P2-027 (21 patients with local race
+    concepts), P2-031 (ER visit_detail sources overlap: 102 from `edregtime`, 180 from ED
+    transfers, 101 both), P2-048 (50 diagnoses in neither table, not 15), P2-049 (35 entries
+    from 13 codes), P2-074 and P2-076 (above).
+  - All rows: `author` = Claude (draft), `reviewed_by` = Skylar.
+- **Frozen:** `eval/p2/p2_ground_truth.csv`, 77 rows, sha256
+  `ce0659c1351e39a0c569ea5b25adf907605dfb37b80bc2e794fcf57519a3ad48`. Real P2 runs read only
+  this file (`configs/p2.yaml`). Any later change is a new version with its reason here.
+- **Still to do:** Nikhil's review, recorded here (not in the CSV, so the hash stays valid).
 
 ## D25 - PROPOSED (Skylar, 2026-11-24): P2 agent design for #14 and #15
 - **One step loop for both architectures** (`medrag_p2.agents.run_agent`) over the P1 backend
