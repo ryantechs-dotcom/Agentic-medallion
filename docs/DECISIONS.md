@@ -610,7 +610,7 @@ starting with "Refused" or "Don't know" counted. Two other labels looked like no
 - **Revisit if:** most queries fail (then add one retry round with the error text), or the
   test-split run doesn't fit the seat's limits.
 
-## D24 - PROPOSED (Skylar, 2026-11-24): P2 test tables and data findings from mapping them
+## D24 - DECIDED (Skylar, 2026-12-02): P2 test tables and data findings from mapping them
 - **Test split** (D16 requires it before any #14/#15 run): `transfers`, `diagnoses_icd`,
   `prescriptions`, `procedures_icd`: 35 source columns, 44 rows (10 `not_mapped`). Dev stays
   `patients` + `admissions` (21 columns, 33 rows). Together they cover person, visit,
@@ -657,7 +657,8 @@ starting with "Refused" or "Don't know" counted. Two other labels looked like no
 - **Frozen:** `eval/p2/p2_ground_truth.csv`, 77 rows, sha256
   `ce0659c1351e39a0c569ea5b25adf907605dfb37b80bc2e794fcf57519a3ad48`. Real P2 runs read only
   this file (`configs/p2.yaml`). Any later change is a new version with its reason here.
-- **Still to do:** Nikhil's review, recorded here (not in the CSV, so the hash stays valid).
+- **Still to do:** Nikhil's review, recorded here (not in the CSV, so the hash stays valid);
+  a correction he finds is a new frozen version with its reason here.
 
 ## D25 - PROPOSED (Skylar, 2026-11-24): P2 agent design for #14 and #15
 - **One step loop for both architectures** (`medrag_p2.agents.run_agent`) over the P1 backend
