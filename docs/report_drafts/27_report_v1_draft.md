@@ -547,7 +547,8 @@ Specs that end as `needs_human` become decision cards. A card shows the question
 proposer's first and final spec, the verifier's verdicts, the documentation and data evidence,
 the impact of the default rule on the Bronze column, and the options. Approving applies a plain
 value-mapping rule through the read-only connection, writes a Silver preview and logs the
-decision; rejecting leaves the column unmapped. The demo in PR #33 (open) runs on a labelled
+decision; rejecting leaves the column unmapped. A rule that cannot run is refused rather
+than approved. The demo (`src/medrag_p2/decision_card.py`, PR #33) runs on a labelled
 mock (`patients.gender`, where the proposer swaps the gender concept ids and the verifier
 rejects the spec), not on a run result; a real card needs a multi-agent dev run.
 

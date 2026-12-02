@@ -3,7 +3,7 @@
      only: P2 results come from the task 18 runs after the task 12 ground-truth freeze.
      Every fact cites its source: D5, D16, D24, D25, D26 in docs/DECISIONS.md, docs/contracts.md
      sections 4, 5, 7, 10 and 11, configs/p2.yaml, configs/base.yaml, src/medrag_p2/ (CLAUDE.md,
-     tools.py, agents.py, scoring.py, prompts/) and PR #33 (decision cards, open).
+     tools.py, agents.py, scoring.py, prompts/) and PR #33 (decision cards, merged).
      D24-D26 are still PROPOSED. D24's table, column and row counts are under review in task 12,
      so none are quoted here. -->
 
@@ -162,7 +162,8 @@ Specs that end as `needs_human` become decision cards. A card shows the question
 proposer's first and final spec, the verifier's verdicts, the documentation and data evidence,
 the impact of the default rule on the Bronze column, and the options. Approving applies a plain
 value-mapping rule through the read-only connection, writes a Silver preview and logs the
-decision; rejecting leaves the column unmapped. The demo in PR #33 (open) runs on a labelled
+decision; rejecting leaves the column unmapped. A rule that cannot run is refused rather
+than approved. The demo (`src/medrag_p2/decision_card.py`, PR #33) runs on a labelled
 mock (`patients.gender`, where the proposer swaps the gender concept ids and the verifier
 rejects the spec), not on a run result; a real card needs a multi-agent dev run.
 
