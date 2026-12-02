@@ -7,7 +7,9 @@
        - Judge validation: D22.
        - Faithfulness and citation support: docs/report_drafts/24_p1_faithfulness_hallucination.md
          (Ryan; built from results/2026-11-27_p1_test_faithfulness/).
-     Items marked [CHECK] depend on a teammate's pending review (see the PR description).
+     Number check done 2026-12-01 (Jack, PR #25 comment): p1_results_table.py,
+     p1_faithfulness.py and --score-hand-check re-run from the Drive run folders reproduce the
+     tables above exactly.
      D24-D27 are still PROPOSED (not yet confirmed by their owners' reviews). -->
 
 # Problem 1: Does retrieval help documentation Q&A?
@@ -70,8 +72,8 @@ agreement 0.50, Cohen's kappa 0.25, and in all 15 disagreements the judge was *s
 the human, mostly because it required the reason in two-part conflict answers. Judged accuracy
 is therefore more likely understated than overstated. A sensitivity check, in which the human
 accepted the arguments of a same-model reviewer, gives agreement 0.80 and kappa 0.70, but that
-figure is biased toward the judge (D22), so we report the frozen 0.50 / 0.25. One annotator and 30 items is a small
-check (one item moves agreement 3.3 points). [CHECK: Nikhil is reviewing D27 and the table.]
+figure is biased toward the judge (D22), so we report the frozen 0.50 / 0.25. One annotator
+and 30 items is a small check (one item moves agreement 3.3 points).
 
 ## Results (test split, 3 repeats)
 
@@ -100,8 +102,9 @@ Findings:
    data helps where documentation alone misleads.
 2. **Retrieval helps over closed book, but does not beat reading the right document.** C3 beats
    C1 (0.702 vs 0.645) and matches C2 on lookup, but trails C2 on doc-only questions (0.882
-   vs 0.961, answerable questions only, so every condition is scored on the same questions), consistent with top-5 retrieval missing context the full document has. C2
-   pays about 8x C3's input tokens.
+   vs 0.961, answerable questions only, so every condition is scored on the same questions),
+   consistent with top-5 retrieval missing context the full document has. C2 pays about 8x
+   C3's input tokens.
 3. **Closed book is strong on lookups** (0.802), since many NHANES codes follow conventions
    the model already knows. This is why the `guessable` and `needs_data` breakdowns matter.
 4. **Differences are well above repeat noise.** C3 and C4 had range 0 across repeats; C1
@@ -149,6 +152,7 @@ reflect the team's reading of the docs (an acceptable-alternative judgment appli
 
 ## Open items before this section is final
 
-- [CHECK] Nikhil's review of D27 and the faithfulness numbers against the Drive tables.
+- Numbers reproduced from the run folders by re-running the scripts (Jack, PR #25); this does
+  not re-judge any answer.
 - D24-D27 are still labelled PROPOSED.
 - Word budget and figures to be set when #27 compiles the report.
