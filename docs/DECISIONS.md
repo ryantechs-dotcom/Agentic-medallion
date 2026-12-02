@@ -758,8 +758,8 @@ follows the merge (as for #2, D17).
     questions must stay out of training, which leaves 14 examples across five conflict types (one
     type has a single example): too few to train or fairly compare a classifier.
 - **What we keep:** the label format (`docs/contracts.md` section 8, marked not used) and the
-  conflict taxonomy, which already structures the P1 conflict questions and the data findings
-  in D24 and D10.
+  conflict taxonomy, which the P1 conflict questions already use as subtypes. D24 lists its
+  data findings as P3 conflict candidates; they are not labelled by type.
 - **What we do report on conflicts:** the P1 conflict-question result (verifying against the data
   is what resolves them, D27) and the conflicts found while profiling and mapping, cited from
   D10, D24 and the EDA. The paragraph is `docs/report_drafts/31_p3_scoped_out.md`.
