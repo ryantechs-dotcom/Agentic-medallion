@@ -19,6 +19,8 @@ config over literals, validation at boundaries, tests without an API key or netw
 ## Code map
 - `agents.py`: the shared step loop and the single / multi pipelines; `tools.py`: the guard
   that keeps agents off `omop_demo_v0_9`; `scoring.py`: metrics; `run.py`: the runner.
+- `decision_card.py` (#19): HITL card for a multi-agent run's `needs_human` specs; approving
+  applies an `A -> x, ..., else z` rule read-only and logs the decision (`--mock` for a demo).
 - Dry run: `python -m medrag_p2.run --arch multi --split dev --backend fake`. Real runs need
   the frozen ground truth (D16), a clean tree, and `--confirm-test` for the test split.
 - Settings for both architectures live in one file, `configs/p2.yaml`, so they can't drift.
