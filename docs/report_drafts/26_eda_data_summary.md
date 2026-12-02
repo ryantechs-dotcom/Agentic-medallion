@@ -3,7 +3,7 @@
      tables/*.csv, config.json: git 980202f, snapshot v1) or corpus/corpus_v1.manifest.json.
      Regenerate with: python scripts/profile_tables.py --overwrite, then run
      notebooks/tabular_eda.ipynb. The section "What the documentation text looks like" uses
-     Nikhil's notebook (task 10, PR #14, not yet merged) re-run by Jack; see its own comment. -->
+     Nikhil's notebook (task 10, PR #14, now on main) re-run by Jack; see its own comment. -->
 
 # Data summary
 
@@ -92,12 +92,13 @@ the 100-patient demo list.
 
 ## What the documentation text looks like
 
-<!-- Source: Nikhil's notebooks/text_eda.ipynb on PR #14 (task 10), commit a777cdc, which is NOT
-     yet merged. Jack re-ran it unchanged on 2026-12-01 (repo HEAD 78b0a4a, corpus_v1, eval
-     qa_eval.jsonl, bge-small-en-v1.5, spaCy en_core_web_md, seed 42); outputs are in
-     results/2026-12-01_eda_text/ (tables/, figures/). Every number below was checked against
-     those tables. Nikhil's UMAP, heatmap and label paragraphs still quote the old MiniLM run
-     (his TODO lines), so those numbers here are from the bge re-run instead. -->
+<!-- Source: Nikhil's notebooks/text_eda.ipynb (task 10), re-run by Jack unchanged on 2026-12-01
+     at commit a777cdc (repo HEAD 78b0a4a, corpus_v1, eval qa_eval.jsonl, bge-small-en-v1.5,
+     spaCy en_core_web_md, seed 42). The notebook is on main via PR #14 (d495ded); PR #28 changed
+     only its prose and a saved error output, not the numbers. Outputs (tables/, figures/,
+     executed notebook) are on the Drive at 04_results/p3/2026-12-01_p3_eda_text_rerun/. Every
+     number below was checked against those tables. Embedding numbers use bge-small-en-v1.5,
+     the retriever's model. -->
 
 **The corpus.** The 1,270 records come from 53 documents: 405 MIMIC sections, 433 OMOP records
 (396 field rows and 37 table rows) and 432 NHANES records (319 variables and 113 narrative
@@ -115,7 +116,7 @@ field headers ("SAS label", "English text", "value description"), and OMOP field
 schema attributes ("cdmdatatype integer", "fktablename"). Only NHANES narratives carry topical
 phrases ("blood pressure", "sample weights"). Nouns and proper nouns are 43% of tokens in NHANES
 variable records, 46% in NHANES narratives and OMOP fields, 40% in OMOP tables and 36% in MIMIC
-sections; NHANES variable records are number-heavy (12.4% numerals versus 1 to 4% elsewhere).
+sections; NHANES variable records are number-heavy (12.4% numerals versus under 4% elsewhere).
 Because variable records are mostly template text and codes, dense retrieval alone may match
 headers rather than meaning, which is one argument for the hybrid BM25 + dense retriever used in
 Problem 1. Entity labels are of little use: NHANES variable records contain 299 DATE, 286 TIME
