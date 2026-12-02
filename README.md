@@ -83,13 +83,14 @@ python scripts/judge_p1.py results/<run folder>                      # accuracy 
 - A run writes each answer as it finishes and stops after 3 errors in a row (usage limit,
   network). Re-run the same command with `--resume` to finish it.
 - The test split is refused unless `--confirm-test` is given (final runs only).
-- `c3_rag` and `c4_rag_verify` use dense retrieval, so their dry runs need `pip install -e ".[dense]"`;
-  `c1_closed_book`, `c2_long_context` and the Problem 2 dry runs do not.
+- `c3_rag` and `c4_rag_verify` use dense retrieval, so their dry runs need
+  `pip install -e ".[dense]"`; `c1_closed_book`, `c2_long_context` and the Problem 2 dry runs
+  do not.
 
 **Report numbers.** After the 3 test repeats of each condition (judged with `judge_p1.py`):
 ```
-python scripts/p1_results_table.py        # results/<date>_p1_test_summary/: mean (min-max) per condition
-python scripts/p1_faithfulness.py         # results/<date>_p1_test_faithfulness/: hallucination, citations
+python scripts/p1_results_table.py # results/<date>_p1_test_summary/: mean (min-max) per condition
+python scripts/p1_faithfulness.py  # results/<date>_p1_test_faithfulness/: hallucination, citations
 ```
 Both read the run folders and refuse mixed commits, dirty trees or incomplete runs; every
 reported number comes from their `table.md`.
@@ -133,8 +134,9 @@ spec) into `corpus/corpus_v1.jsonl`: one section-level record per NHANES variabl
 section, MIMIC heading, and OMOP table or field (format: `docs/contracts.md` section 2;
 decisions: `docs/DECISIONS.md` D13). It also writes `corpus_v1.manifest.json` with counts and
 the sha256. The build needs no network and is byte-identical for the same snapshot on every
-operating system (files are ordered by lower-cased name); `--check` confirms that. If you'd rather not rebuild, download both files from Drive
-`02_corpus/v1/`. Snapshot owner, after a build:
+operating system (files are ordered by lower-cased name); `--check` confirms that. If you'd
+rather not rebuild, download both files from Drive `02_corpus/v1/`. Snapshot owner, after a
+build:
 `rclone copy corpus/ gdrive:02_corpus/v1/ --checksum`.
 
 ## Syncing results/ and eval/ to Google Drive
