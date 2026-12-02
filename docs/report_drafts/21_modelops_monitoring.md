@@ -33,7 +33,7 @@ Baselines are the final test-split values (mean over 3 repeats) unless marked de
 | Answerable accuracy (canary: dev set only) | `metrics.json` | dev: C3 0.862, C4 0.954 (D23, C3 re-run vs C4). Test, for reference: C3 0.702, C4 0.851 (D27) | a drop of at least 2 questions (the larger of that and the observed repeat range: C1 0.022, C2 0.042, C3/C4 0) on two runs in a row |
 | Hallucination rate on unanswerable questions | `metrics.json` | 0.000 on test (n = 8); dev C3 0.167, C4 0.250 (n = 12) | any rise over the dev baseline |
 | Confidently wrong answers | verdict mix | incorrect share C3 0.021, C4 0.007 | doubling |
-| Abstention on answerable questions | verdict mix | C3 0.156, C4 0.064 | change in either direction by more than 0.05; a jump means retrieval or the prompt changed |
+| Abstention on answerable questions | verdict mix | dev: C3 0.046, C4 0.015 (D23 "wrong abstain"). Test, for reference: C3 0.156, C4 0.064 | change in either direction by more than 0.05; a jump means retrieval or the prompt changed |
 | Invalid citations (id not given to the model) | run outputs | 0.000 in every repeat | any value above 0 |
 | Citation support (second model, blind) | spot check, 80-item sample | C3 0.861, C4 0.682 fully supported; none unsupported | any "no" rating; support below baseline on a refreshed sample |
 | Gold-section citation rate | run outputs | C3 0.756, C4 0.727 | informational only (a weak proxy) |
@@ -43,6 +43,10 @@ Baselines are the final test-split values (mean over 3 repeats) unless marked de
 | Run errors and seat stops | `error`, resume events | 0 errors in 12 test runs | any stop after consecutive errors |
 | P2 blocked tool calls | `blocked_tool_calls` | placeholder until #18 runs | any value above 0 is reviewed: the agent tried to read the answer key (D25) |
 | P2 tables ending in a warning | `cost.tables_with_warning` | placeholder until #18 runs | rising trend (agents running out of steps, D26) |
+
+Rows that list only test values (confidently wrong answers, citation support) have no dev
+baseline yet. A dev baseline for them needs one dev run through `scripts/p1_faithfulness.py`;
+until then those rows are reference values, not alert baselines.
 
 The unanswerable set is small (8 test, 12 dev), so a single question moves the rate by 8 to 12
 points. Treat this signal as an alarm to look at the answers, not as an estimate. The canary
