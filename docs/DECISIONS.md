@@ -747,7 +747,7 @@ follows the merge (as for #2, D17).
   (D22 agreement figures apply); 3 repeats of the same commit measure sampling noise, not
   prompt or retriever sensitivity.
 
-## D-next - PROPOSED (Jack, 2026-12-01; proposed by Ryan in issue #31): P3 conflict classification scoped out
+## D28 - DECIDED (team, 2026-12-02; issue #31): P3 conflict classification scoped out
 - **Decision:** we do not build Problem 3 (a conflict classifier). It is written up as scoped-out
   future work. P2 is the second required comparison.
 - **Why:**
@@ -766,6 +766,7 @@ follows the merge (as for #2, D17).
 - **What would bring it back:** a controlled-corruption generator for labelled examples, then the
   planned DistilBERT vs few-shot LLM comparison (project plan 6.3: macro-F1, per-class confusion
   matrix, cost and latency).
-- **Effects:** tracker has no P3 task, so none to close. Slide 16 becomes "P3: scoped out, future
-  work". `docs/PROJECT_CONTEXT.md` and `docs/contracts.md` section 8 are marked accordingly.
+- **Effects:** tracker has no P3 task, so none to close. The deck's P3 slides are updated in
+  07_report/28_deck_v3_draft (issue #31 item 3). `docs/PROJECT_CONTEXT.md` and
+  `docs/contracts.md` section 8 are marked accordingly.
   `src/medrag_p3/` keeps only the Bronze profiler (task 7), which is not P3-specific.
