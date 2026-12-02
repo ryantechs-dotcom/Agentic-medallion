@@ -1,7 +1,8 @@
 <!-- Tracker task 27 (compile report, owner Nikhil). Map of the report's sections. Written by
      Ryan on 2026-12-01 from the tracker (00_admin/project_tracker.xlsx on the Drive, as of
      that afternoon), docs/report_drafts/ on main (d495ded), open PRs #25-#27, Drive 07_report/
-     and docs/sources.md. It holds facts only: no numbers, and no prose for other owners'
+     and docs/sources.md. Refreshed 2026-12-01 evening against main at 3e5f381 (PRs #25, #27
+     and #30 merged). It holds facts only: no numbers, and no prose for other owners'
      sections. The compile owner decides how to use it. -->
 
 # Report skeleton: sections, sources and status
@@ -16,9 +17,9 @@ reading order, and the tracker doesn't fix one.
 - **PR #n** means the draft is in an open pull request.
 - **not started** means there is no draft anywhere.
 
-The Drive `07_report/` copies of `24_p1_faithfulness_hallucination.md` and
-`26_eda_data_summary.md` match the repo files on main byte for byte. The Drive copy of
-`26_eda_data_summary.md` doesn't have the text section from PR #27.
+The Drive `07_report/` copy of `24_p1_faithfulness_hallucination.md` matches the repo file on
+main byte for byte. The Drive copy of `26_eda_data_summary.md` is older than main: it doesn't
+have the text section merged in PR #27.
 
 ## Front matter (rubric: Abstract / Conclusion, task 27, Nikhil)
 
@@ -38,7 +39,7 @@ The Drive `07_report/` copies of `24_p1_faithfulness_hallucination.md` and
 | Data sources and licenses | 3, Ryan | `docs/sources.md`; "Sources" in `26_eda_data_summary.md` | main | none |
 | RAG corpus | 5, Ryan | `docs/DECISIONS.md` D13; Drive `02_corpus/v1/` manifest | main (decision log only) | none |
 | Tabular data summary | 8, 26, Jack | `docs/report_drafts/26_eda_data_summary.md` | main | none for the tabular part |
-| Text-EDA summary | 10, 26, Jack (numbers from Nikhil's notebook) | section added to `26_eda_data_summary.md` on `jack/26-text-eda-section` | PR #27 | task 10 is Done, so PR #27 can be finalised against main |
+| Text-EDA summary | 10, 26, Jack (numbers from Nikhil's notebook) | text section of `docs/report_drafts/26_eda_data_summary.md` | main (PR #27) | source-comment touch-ups in PR #34 |
 | Notebooks behind both | 8 Jack, 10 Nikhil | `notebooks/tabular_eda.ipynb`, `notebooks/text_eda.ipynb` | main | none |
 | Embeddings, similarity heatmap, output inspection | 22, Nikhil | none yet. bge UMAP and heatmap figures exist in Drive `04_results/p3/2026-12-01_p3_eda_text_rerun/` | not started | "Figures + short table of model failures" |
 
@@ -46,9 +47,9 @@ The Drive `07_report/` copies of `24_p1_faithfulness_hallucination.md` and
 
 | Section | Task, owner | Draft source | Status | Open (tracker) |
 |---|---|---|---|---|
-| P1 report section (question, eval set, conditions, prompts, scoring, results, pros/cons, limitations) | 24, Jack | `docs/report_drafts/24_p1_report_section.md` on `jack/24-p1-report-section` | PR #25 | Ryan's review comments; waits on Nikhil's check of PRs #23 and #24 |
-| Faithfulness and hallucination (full text) | 17, 24, Ryan | `docs/report_drafts/24_p1_faithfulness_hallucination.md` | main | condensed into PR #25; the full text is for wherever space allows |
-| Results table (source of every P1 number) | 17 | Drive `04_results/p1/2026-11-27_p1_test_summary/table.md`, D27 | main (script), Drive (table) | Nikhil's check of PR #23. An answerable-only `needs_data` breakdown is pending in a separate PR from Ryan. |
+| P1 report section (question, eval set, conditions, prompts, scoring, results, pros/cons, limitations) | 24, Jack | `docs/report_drafts/24_p1_report_section.md` | main (PR #25) | none; figures and word budget at compile |
+| Faithfulness and hallucination (full text) | 17, 24, Ryan | `docs/report_drafts/24_p1_faithfulness_hallucination.md` | main | condensed into the P1 section; the full text is for wherever space allows |
+| Results table (source of every P1 number) | 17 | Drive `04_results/p1/2026-12-01_p1_test_summary/table.md` (adds answerable-only `needs_data` rows, PR #30; other rows identical to the 11-27 table), D27 | main (script), Drive (table) | none. Jack reproduced the tables from the run folders (PR #25 comment); D27 still PROPOSED |
 | Eval set, retriever, judge validation | 9, 11, 13, Ryan | D18, D20-D23 in `docs/DECISIONS.md`; `docs/PROBLEM1_PLAN.md` | main | none |
 
 ## 3. Problem 2: schema mapping, single- vs. multi-agent (rubric: Model Training & Eval)
@@ -67,7 +68,7 @@ wait on it.
 
 | Section | Task, owner | Draft source | Status | Open (tracker) |
 |---|---|---|---|---|
-| Comparison tables and charts, one results table per problem | 23, Nikhil | P1: Drive `04_results/p1/2026-11-27_p1_test_summary/table.md`. P2: none yet | not started | P1 part ready; P2 part waits on task 18 |
+| Comparison tables and charts, one results table per problem | 23, Nikhil | P1: Drive `04_results/p1/2026-12-01_p1_test_summary/table.md`. P2: none yet | not started | P1 part ready; P2 part waits on task 18 |
 
 ## 5. Model Ops (rubric: Model Ops)
 
@@ -110,8 +111,8 @@ These point to the source and don't restate values:
 - **Compare P1 conditions on answerable accuracy only.** C2 skips the unanswerable questions, so
   overall accuracy covers different question sets. See D27 and the note under the P1 results
   table.
-- **The `needs_data` breakdowns mix question sets in the same way.** See Ryan's comment on
-  PR #25 and the pending answerable-only rows.
+- **The plain `needs_data` rows mix question sets in the same way.** Quote the
+  `needs_data (answerable)` rows of the 12-01 table instead, as the P1 section does (PR #30).
 - **D24-D27 in `docs/DECISIONS.md` are still PROPOSED.** Check their status before quoting them
   as final.
 - **Every number in the report must come from a run folder** (`results/<date>_<pN>_<condition>/`,
