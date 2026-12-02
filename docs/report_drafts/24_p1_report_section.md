@@ -1,12 +1,13 @@
 <!-- Tracker task 24 (Jack). DRAFT of the P1 report section, written 2026-12-01 from main at 6e4454d.
      Every number is copied from one of these sources, not typed from memory:
        - Final test results: results/2026-11-27_p1_test_summary/table.md (Drive: 04_results/p1/),
-         also in D27. Cells are mean over 3 repeats.
+         also in D27, and the needs_data rows on answerable questions only from
+         results/2026-12-01_p1_test_summary/table.md (PR #30). Cells are mean over 3 repeats.
        - Dev results and ablations: D20, D21, D23 in docs/DECISIONS.md.
        - Judge validation: D22.
        - Faithfulness and citation support: docs/report_drafts/24_p1_faithfulness_hallucination.md
          (Ryan; built from results/2026-11-27_p1_test_faithfulness/).
-     Items marked [CHECK] depend on a teammate's pending review; see jack_waiting_on.md.
+     Items marked [CHECK] depend on a teammate's pending review (see the PR description).
      D24-D27 are still PROPOSED (not yet confirmed by their owners' reviews). -->
 
 # Problem 1: Does retrieval help documentation Q&A?
@@ -67,7 +68,9 @@ for C3). We report both as a grounding-policy ablation.
 correct / incorrect / abstained. We validated it against 30 hand-labelled dev answers (D22):
 agreement 0.50, Cohen's kappa 0.25, and in all 15 disagreements the judge was *stricter* than
 the human, mostly because it required the reason in two-part conflict answers. Judged accuracy
-is therefore more likely understated than overstated. One annotator and 30 items is a small
+is therefore more likely understated than overstated. A sensitivity check, in which the human
+accepted the arguments of a same-model reviewer, gives agreement 0.80 and kappa 0.70, but that
+figure is biased toward the judge (D22), so we report the frozen 0.50 / 0.25. One annotator and 30 items is a small
 check (one item moves agreement 3.3 points). [CHECK: Nikhil is reviewing D27 and the table.]
 
 ## Results (test split, 3 repeats)
@@ -80,8 +83,8 @@ Answerable accuracy (n = 47), mean (min-max):
 | conflict (n = 9) | 0.370 | 0.556 | 0.333 | 0.704 |
 | multihop (n = 11) | 0.485 | 0.485 | 0.364 | 0.697 |
 | lookup (n = 27) | 0.802 | 0.951 | 0.963 | 0.963 |
-| needs_data = yes | 0.359 | 0.256 | 0.231 | 0.641 |
-| needs_data = no | 0.802 | 0.961 | 0.905 | 0.944 |
+| needs_data = yes (answerable) | 0.359 | 0.256 | 0.231 | 0.641 |
+| needs_data = no (answerable) | 0.755 | 0.961 | 0.882 | 0.931 |
 | Mean input tokens | 2,017 | 31,652 | 3,866 | 8,605 |
 | Mean latency (s) | 7.2 | 6.6 | 6.5 | 13.7 |
 
@@ -96,8 +99,8 @@ Findings:
    0.704, multihop 0.364 -> 0.697). This supports the hypothesis that verifying against the
    data helps where documentation alone misleads.
 2. **Retrieval helps over closed book, but does not beat reading the right document.** C3 beats
-   C1 (0.702 vs 0.645) and matches C2 on lookup, but trails C2 on doc-only questions (0.905
-   vs 0.961), consistent with top-5 retrieval missing context the full document has. C2
+   C1 (0.702 vs 0.645) and matches C2 on lookup, but trails C2 on doc-only questions (0.882
+   vs 0.961, answerable questions only, so every condition is scored on the same questions), consistent with top-5 retrieval missing context the full document has. C2
    pays about 8x C3's input tokens.
 3. **Closed book is strong on lookups** (0.802), since many NHANES codes follow conventions
    the model already knows. This is why the `guessable` and `needs_data` breakdowns matter.
