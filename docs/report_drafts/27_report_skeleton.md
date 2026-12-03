@@ -42,7 +42,7 @@ have the text section merged in PR #27.
 | Tabular data summary | 8, 26, Jack | `docs/report_drafts/26_eda_data_summary.md` | main | none for the tabular part |
 | Text-EDA summary | 10, 26, Jack (numbers from Nikhil's notebook) | text section of `docs/report_drafts/26_eda_data_summary.md` | main (PR #27, follow-up #34) | none |
 | Notebooks behind both | 8 Jack, 10 Nikhil | `notebooks/tabular_eda.ipynb`, `notebooks/text_eda.ipynb` | main | none |
-| Embeddings, similarity heatmap, output inspection | 22, Nikhil | none yet. bge UMAP and heatmap figures exist in Drive `04_results/p3/2026-12-01_p3_eda_text_rerun/` | not started | "Figures + short table of model failures" |
+| Embeddings, similarity heatmap, output inspection | 22, Ryan | `docs/report_drafts/22_output_inspection.md` (P1 only); bge UMAP and heatmap figures in Drive `04_results/p3/2026-12-01_p3_eda_text_rerun/` | draft in PR | P1 only; P2 output inspection after #18 |
 
 ## 2. Problem 1: RAG vs. non-RAG for documentation Q&A (rubric: Model Training & Eval)
 
@@ -99,7 +99,7 @@ wait on it.
 |---|---|---|
 | Peer review: swap sections and give feedback | 29, All | not started (due Dec 1, waits on task 27) |
 | Slide deck | 28, Skylar | Done (v2 in Drive `07_report/28_deck_v2_draft`); owners fill in their slides |
-| Rehearsal and backup demo video | 30, All | not started (due Dec 3) |
+| Rehearsal and backup demo video | 30, All | not started (due Dec 5) |
 | Submission of report, slides and code | 32, Nikhil | not started (due Dec 6, 11:59) |
 
 ## Not covered by any tracker task
