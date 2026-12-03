@@ -218,13 +218,15 @@ def render_table(summary: dict, stable: list[dict], rationale_words: int) -> str
                   for kind in FAILURE_KINDS if f"{qtype}:{kind}" in keys]
     lines += ["", "## (c) Stable failures (fail in every repeat of the condition)", "",
               "| Condition | " + " | ".join(KIND_LABELS[k].split(" (")[0] for k in FAILURE_KINDS)
-              + " | total |", "|---|" + "---|" * (len(FAILURE_KINDS) + 1)]
+              + " | total | failed in any repeat |",
+              "|---|" + "---|" * (len(FAILURE_KINDS) + 2)]
     for condition in names:
         mine = [s for s in stable if s["condition"] == condition]
         counts = [sum(1 for s in mine if s["kind"] == k) for k in FAILURE_KINDS]
         mixed = len(mine) - sum(counts)
         lines.append(f"| {condition} | " + " | ".join(str(c) for c in counts)
-                     + f" | {len(mine)}" + (f" ({mixed} mixed)" if mixed else "") + " |")
+                     + f" | {len(mine)}" + (f" ({mixed} mixed)" if mixed else "")
+                     + f" | {summary['n_failed_any_repeat'][condition]} |")
     lines += ["", f"Evidence: the first repeat's judge rationale, cut to {rationale_words} "
               "words. Abstentions are judged by rule (rationale \"abstained\"), so for those "
               "the model's own answer is shown instead, marked *answer:*.", "",
@@ -300,6 +302,8 @@ def main(argv: list[str] | None = None) -> int:
         "measure_keys": sorted({k for r in runs for k in r["measures"]}),
         "qtypes": sorted({i["row"]["qtype"] for r in runs for i in r["items"]}),
         "metrics_check": "pass",
+        "n_failed_any_repeat": {c: len({r["qid"] for r in rows if r["condition"] == c})
+                                for c in grouped},
         "conditions": aggregate(runs),
     }
     out = args.out or args.results_dir / f"{args.date}_p1_failure_table"
@@ -319,6 +323,7 @@ def main(argv: list[str] | None = None) -> int:
                    for info, r in zip(summary["runs"], ordered)],
         "metrics_check": summary["metrics_check"],
         "n_failure_rows": len(rows),
+        "n_failed_any_repeat": summary["n_failed_any_repeat"],
         "n_stable_failures": {c: sum(1 for s in stable if s["condition"] == c)
                               for c in grouped},
     }

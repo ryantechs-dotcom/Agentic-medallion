@@ -131,11 +131,12 @@ def test_render_table_sections():
     summary = {"generated_at": "now", "runs_git_commit": "abc1234",
                "runs": [{"folder": r["folder"], "git_commit": "abc1234"} for r in runs],
                "measure_keys": sorted(runs[0]["measures"]), "metrics_check": "pass",
+               "n_failed_any_repeat": {"c1_closed_book": 7},
                "qtypes": ["conflict", "lookup", "unanswerable"],
                "conditions": ft.aggregate(runs)}
     text = ft.render_table(summary, stable, 5)
     assert "## (a) Failure shares per condition" in text
     assert "| incorrect | 0.200 (0.200–0.200), n=5 |" in text
     assert "| unanswerable: hallucination" in text
-    assert "| c1_closed_book | 1 | 2 | 1 | 2 | 6 |" in text
+    assert "| c1_closed_book | 1 | 2 | 1 | 2 | 6 | 7 |" in text
     assert "| d | c1_closed_book | wrong_abstention | lookup | *answer:* answer to d |" in text
