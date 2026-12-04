@@ -1,6 +1,6 @@
 # P2 ground truth check: p2_ground_truth_draft.csv
 
-77 rows, 0 with problems.
+78 rows, 0 with problems.
 
 ## Rows
 
@@ -36,7 +36,7 @@
 | P2-028 | admissions.ethnicity | person.ethnicity_source_value | transform | N | ok, 100 rows |
 | P2-029 | admissions.ethnicity | person.ethnicity_concept_id | concept_lookup | N | ok, 100 rows |
 | P2-030 | admissions.edregtime | visit_occurrence.visit_start_datetime | transform | Y | ok, 275 rows |
-| P2-031 | admissions.edregtime | visit_detail.visit_detail_start_datetime | derived | N | ok, 102 rows |
+| P2-031 | admissions.edregtime | visit_detail.visit_detail_start_datetime | derived | N | ok, 275 rows |
 | P2-032 | admissions.edouttime | (not mapped) | not_mapped | Y | no SQL (not_mapped) |
 | P2-033 | admissions.hospital_expire_flag | (not mapped) | not_mapped | Y | no SQL (not_mapped) |
 | P2-034 | transfers.subject_id | visit_detail.person_id | derived | Y | ok, 861 rows |
@@ -66,7 +66,7 @@
 | P2-058 | prescriptions.drug_type | (not mapped) | not_mapped | Y | no SQL (not_mapped) |
 | P2-059 | prescriptions.drug | drug_exposure.drug_source_value | transform | Y | ok, 2977 rows |
 | P2-060 | prescriptions.gsn | (not mapped) | not_mapped | Y | no SQL (not_mapped) |
-| P2-061 | prescriptions.ndc | drug_exposure.drug_source_value | transform | Y | ok, 15252 rows |
+| P2-061 | prescriptions.ndc | drug_exposure.drug_source_value | direct | Y | ok, 15252 rows |
 | P2-062 | prescriptions.ndc | drug_exposure.drug_source_concept_id | concept_lookup | N | ok, 15252 rows |
 | P2-063 | prescriptions.prod_strength | drug_exposure.drug_source_value | transform | Y | ok, 2977 rows |
 | P2-064 | prescriptions.form_rx | (not mapped) | not_mapped | Y | no SQL (not_mapped) |
@@ -79,7 +79,8 @@
 | P2-071 | prescriptions.route | drug_exposure.route_concept_id | concept_lookup | N | ok, 18229 rows |
 | P2-072 | procedures_icd.subject_id | procedure_occurrence.person_id | derived | Y | ok, 305 rows |
 | P2-073 | procedures_icd.hadm_id | procedure_occurrence.visit_occurrence_id | derived | Y | ok, 305 rows |
-| P2-074 | procedures_icd.icd_code | procedure_occurrence.procedure_source_value | transform | Y | ok, 305 rows |
+| P2-074 | procedures_icd.icd_code | procedure_occurrence.procedure_source_value | direct | Y | ok, 305 rows |
 | P2-075 | procedures_icd.icd_version | procedure_occurrence.procedure_source_concept_id | concept_lookup | Y | ok, 305 rows |
 | P2-076 | procedures_icd.chartdate | (not mapped) | not_mapped | Y | no SQL (not_mapped) |
 | P2-077 | procedures_icd.seq_num | (not mapped) | not_mapped | Y | no SQL (not_mapped) |
+| P2-078 | prescriptions.stoptime | drug_exposure.drug_exposure_end_date | transform | N | ok, 18229 rows |

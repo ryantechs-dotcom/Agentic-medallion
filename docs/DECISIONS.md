@@ -610,9 +610,9 @@ starting with "Refused" or "Don't know" counted. Two other labels looked like no
 - **Revisit if:** most queries fail (then add one retry round with the error text), or the
   test-split run doesn't fit the seat's limits.
 
-## D24 - PROPOSED (Skylar, 2026-11-24): P2 test tables and data findings from mapping them
+## D24 - DECIDED (Skylar, 2026-12-02): P2 test tables and data findings from mapping them
 - **Test split** (D16 requires it before any #14/#15 run): `transfers`, `diagnoses_icd`,
-  `prescriptions`, `procedures_icd`: 35 source columns, 44 rows (10 `not_mapped`). Dev stays
+  `prescriptions`, `procedures_icd`: 35 source columns, 45 rows (10 `not_mapped`). Dev stays
   `patients` + `admissions` (21 columns, 33 rows). Together they cover person, visit,
   visit_detail, care_site, death, observation, condition, drug and procedure targets.
 - **Swapped out of the first proposal:**
@@ -627,18 +627,80 @@ starting with "Refused" or "Don't know" counted. Two other labels looked like no
     (`lk_meas_labevents.sql`) is clear and could be added with a stated tolerance later.
 - **Data findings** (P3 conflict candidates, and examples for the report):
   - Lab itemid renumbering, above (version mismatch between the OMOP demo and MIMIC v1.0).
-  - All 401 ICD-9 procedures and 16 ICD-10 procedures are missing from the demo: only codes
-    with a Procedure-domain concept are kept (silent data loss, 58% of `procedures_icd`).
+  - All 401 ICD-9 procedures and 16 of 321 ICD-10 procedures (matched on visit + code) are
+    missing from the demo (silent data loss, 58% of `procedures_icd`). 10 of the 16 have codes
+    that appear in no `*_source_value` column of the demo; their domain is not checkable (the
+    snapshot has no ICD10PCS vocabulary). The other 6 (`02HV33Z`, `3E0G76Z`, `5A1D70Z` x4)
+    have codes the demo keeps in other visits. Neither group is explained by the ETL; both fit
+    the release mismatch, like the lab itemids.
   - `procedures_icd.chartdate` is ignored; procedure dates are the admission's discharge
-    time (matches `chartdate` for 3 of 337 rows).
+    time (matches `chartdate` for 3 of the 305 procedure rows from `procedures_icd`; the
+    other 32 rows of type 32821 are CPT codes from `hcpcsevents`).
   - Diagnosis codes route by concept domain and are not exclusive: 35 diagnosis entries
     (visit + code; 13 distinct codes) land in both `condition_occurrence` and
     `observation`. Condition source values are space-padded.
   - Cross-table derived values (e.g. admission times dating conditions and procedures) are
     noted on the row, not given rows of their own; the ground truth scores each source
     column's own targets.
-- **Still to do for tracker #12:** Skylar's review of all 77 rows, then freeze as
-  `eval/p2/p2_ground_truth.csv` with its sha256 here, then Nikhil's review.
+- **Skylar's review (2026-12-02), before any agent run** (`results/` and Drive `04_results/p2/`
+  hold no P2 run):
+  - Alternatives: P2-051 keeps only `condition_occurrence.condition_status_concept_id`
+    (`condition_type` is provenance, not rank); P2-065 keeps only `drug_exposure.sig`
+    (`quantity` is already filled from `form_val_disp`, P2-067). The other judgment calls
+    (P2-007, 023, 026, 031, 032, 054, 066, 076) stay as drafted.
+  - Checks: P2-001 and P2-009 count the source table instead of a hard-coded 100 / 275;
+    P2-027 also checks WHITE -> 8527 and BLACK/AFRICAN AMERICAN -> 8516.
+  - Notes corrected after re-running their counts: P2-027 (21 patients with local race
+    concepts), P2-031 (corrected again in v2, below), P2-048 (50 diagnoses in neither table,
+    not 15), P2-049 (35 entries from 13 codes), P2-074 and P2-076 (above).
+  - All rows: `author` = Claude (draft), `reviewed_by` = Skylar.
+- **Frozen v1 (2026-12-02):** 77 rows, sha256
+  `ce0659c1351e39a0c569ea5b25adf907605dfb37b80bc2e794fcf57519a3ad48`. **Superseded by v2**
+  before any agent run, so no result uses it.
+- **Ryan's review of PR #40 (2026-12-03) replaces Nikhil's** as tracker #12's review (this
+  amends D16's "Nikhil's review of the frozen file remains #12's done-when"). Still before any
+  agent run. Applied as v2:
+  - **mapping_type convention:** `direct` = the value is stored unchanged, one target row per
+    source row; `transform` = the stored value changes (cast, concat, padding, fallback) *or*
+    the column is reshaped (a column becomes rows, values collapse to one per person, distinct
+    values become entity rows); `derived` = built from other columns or tables;
+    `concept_lookup` = the source picks a concept. Checked against every row: P2-061 and P2-074
+    broke it (values copied unchanged) and are relabelled `direct`. P2-023-026, 028, 039 and
+    040 store unchanged values but reshape, so they stay `transform`.
+  - **Lenient-scoring side effect:** `scoring.py` lenient recall credits an alternative in place
+    of a missed primary. After v2 this applies to 6 mapped columns: admission_type, diagnoses
+    and procedures `icd_code`, `ndc`, `drug` (new) and `insurance` (P2-023, since v1), plus the
+    6 `not_mapped` columns with alternatives (by design). Strict metrics are unaffected.
+  - Changes, one reason each:
+    - P2-031: the `edregtime` rule fires for all 181 ED admissions; its concept comes from
+      `admission_type` (8870 for 102, 581385 for 71, 262 for 8). Rule, note and evidence
+      fixed; the check now covers all 275 admissions (detail exists iff `edregtime` is set).
+    - P2-078 (new, test, not primary): `stoptime` also fills `drug_exposure_end_date`
+      (`cdm_drug_exposure.sql:65`), the date twin of P2-057, like P2-056 for `starttime`.
+    - P2-075: the check now tests `procedure_source_concept_id` itself (non-zero, one concept
+      per code and per concept). A wrong version fails it (all zero: 305; varying by visit:
+      173); a consistent swap of two codes' concepts would pass (no ICD10PCS vocabulary).
+    - Alternatives for targets the ETL fills from the same column, all non-zero in the demo
+      and in CDM 5.3.1: P2-018 `visit_detail_concept_id`; P2-048 condition and observation
+      source/standard concept ids; P2-074 procedure source/standard concept ids; P2-061
+      `drug_concept_id` and `device_exposure.device_source_value` (9 Device-domain NDC rows);
+      P2-059 `drug_concept_id` and `drug_source_concept_id` (`drug_source_concept_id` added by
+      Skylar for consistency; the device concept ids for `ndc` were left out, 9 rows).
+    - P2-061, P2-074: `transform` -> `direct` (convention above); P2-074's rule notes that the
+      ETL's `REPLACE('.')` never fires.
+    - Citations and wording (Ryan's minor items): P2-035 and 036 cite `lk_vis_part_2.sql:238-242`
+      (was 237-241), P2-035 adds the visit link and intime attach; P2-041 adds
+      `gcpt_cs_place_of_service.csv`; P2-044 cites the NULL fallback (never fires); P2-057
+      cites the end-before-start clamp; P2-074 cites the Procedure-domain filter and rewords the
+      10 missing codes (as in the data findings above); P2-048 says the padding is on the OMOP
+      side; P2-026 notes that the demo keeps race_source_value for UNKNOWN / OTHER / UNABLE TO
+      OBTAIN although `cdm_person.sql:134-138` would leave it NULL.
+  - Ryan's optional stronger checks (P2-017, 018, 020, 049, 062, 071) were not applied: the
+    drafted checks are defensible and each change would only tighten, not correct, a row.
+- **Frozen v2 (2026-12-03):** `eval/p2/p2_ground_truth.csv`, 78 rows (33 dev, 45 test),
+  sha256 `7734f0657956eb59776a94fcf9d086671557c79d172b812f0ca24ecf05f7dc03`. Supersedes v1
+  above. Real P2 runs read only this file (`configs/p2.yaml`). Any later change is a new
+  version with its reason here.
 
 ## D25 - PROPOSED (Skylar, 2026-11-24): P2 agent design for #14 and #15
 - **One step loop for both architectures** (`medrag_p2.agents.run_agent`) over the P1 backend
