@@ -27,7 +27,8 @@ documentation alone or the model's own knowledge.
 | 2 | Schema mapping: single-agent vs. multi-agent | Skylar | MIMIC-IV demo -> OMOP CDM conversion + OHDSI ETL mappings |
 | 3 | Conflict classification (scoped out, D28) | Jack | Labeled conflicts surfaced in 1 and 2 |
 
-Nikhil runs EDA and is evaluation lead / project manager. Skylar is the subject-matter expert who
+Ryan manages the project (tracker, task assignments). Nikhil did the text EDA and owns the P2
+final runs, comparison tables and submission. Skylar is the subject-matter expert who
 independently validates a sample of gold answers (report inter-annotator agreement).
 
 Conflicts can be framed by where they originate: how data is **entered** (questionnaire, charting),
