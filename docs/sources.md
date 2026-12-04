@@ -3,7 +3,8 @@
 Every source in data snapshot v1 (`data_snapshot_v1_2026-11-01`, built by
 `scripts/ingest_data.py`). The URL, size, sha256 and fetch time of each file are in
 `data/manifest.json` (1035 files: 1003 from physionet.org, 28 from wwwn.cdc.gov, 4 from GitHub).
-Before submitting, check each PhysioNet project page for its exact required citation.
+The PhysioNet citations below are the required text from each project page (checked
+2026-12-01).
 
 | Source | Version / pin | Where in data/ | Role | License |
 |---|---|---|---|---|
@@ -22,15 +23,48 @@ ODbL allows redistribution with attribution, which is why the snapshot can be sh
 team Drive (see `docs/DECISIONS.md`). The data stays out of git regardless.
 
 ## Citations
-- Johnson, A., Bulgarelli, L., Pollard, T., Celi, L. A., Mark, R., & Horng, S. (2023).
-  MIMIC-IV Clinical Database Demo (version 2.2). PhysioNet. https://doi.org/10.13026/dp1f-ex47
-- MIMIC-IV Clinical Database Demo (version 1.0). PhysioNet. https://doi.org/10.13026/jwtp-v091
+
+### Data and documentation
+- Johnson, A., Bulgarelli, L., Pollard, T., Horng, S., Celi, L. A., & Mark, R. (2022).
+  MIMIC-IV Clinical Database Demo (version 1.0). PhysioNet. RRID:SCR_007345.
+  https://doi.org/10.13026/jwtp-v091
+- Johnson, A., Bulgarelli, L., Pollard, T., Horng, S., Celi, L. A., & Mark, R. (2023).
+  MIMIC-IV Clinical Database Demo (version 2.2). PhysioNet. RRID:SCR_007345.
+  https://doi.org/10.13026/dp1f-ex47
 - Kallfelz, M., Tsvetkova, A., Pollard, T., Kwong, M., Lipori, G., Huser, V., Osborn, J., Hao,
   S., & Williams, A. (2021). MIMIC-IV demo data in the OMOP Common Data Model (version 0.9).
-  PhysioNet.
-- Goldberger, A., et al. (2000). PhysioBank, PhysioToolkit, and PhysioNet. Circulation 101(23).
+  PhysioNet. RRID:SCR_007345. https://doi.org/10.13026/p1f5-7x35
+- Pollard, T., Moody, B. E., Lehman, L., Gow, B., Fernandes, C., Xie, C., Johnson, A., Mark,
+  R. G., & Heldt, T. (2026). PhysioNet as a global platform for biomedical research. Nature
+  Health. https://doi.org/10.1038/s44360-026-00096-z (the standard PhysioNet citation that
+  each project page asks for)
 - Centers for Disease Control and Prevention (CDC), National Center for Health Statistics.
   National Health and Nutrition Examination Survey Data, 2017-2018. Hyattsville, MD.
 - MIT-LCP. MIMIC website and documentation. https://github.com/MIT-LCP/mimic-website
 - OHDSI. MIMIC-IV to OMOP ETL. https://github.com/OHDSI/MIMIC
 - OHDSI. OMOP Common Data Model v5.3. https://github.com/OHDSI/CommonDataModel
+
+### Models, libraries and methods
+- Anthropic. Claude Opus 5.5 (model id `claude-opus-5-5`), used to generate and judge answers,
+  plan C4's SQL checks and run the P2 agents (D20, D23, D25). Models overview, Claude Platform
+  documentation.
+  https://platform.claude.com/docs/en/about-claude/models/overview (accessed 2026-12-01)
+- Xiao, S., Liu, Z., Zhang, P., Muennighoff, N., Lian, D., & Nie, J.-Y. (2023). C-Pack: Packed
+  resources for general Chinese embeddings. arXiv:2309.07597.
+  https://arxiv.org/abs/2309.07597 (the paper for the BAAI bge models; we use
+  `BAAI/bge-small-en-v1.5`, https://huggingface.co/BAAI/bge-small-en-v1.5)
+- Raasveldt, M., & Mühleisen, H. (2019). DuckDB: An embeddable analytical database. In
+  Proceedings of the 2019 International Conference on Management of Data (SIGMOD '19)
+  (pp. 1981-1984). ACM. https://doi.org/10.1145/3299869.3320212
+- Honnibal, M., Montani, I., Van Landeghem, S., & Boyd, A. (2020). spaCy: Industrial-strength
+  natural language processing in Python. https://doi.org/10.5281/zenodo.1212303 (we use the
+  `en_core_web_md` pipeline, https://spacy.io/models/en#en_core_web_md)
+- McInnes, L., Healy, J., & Melville, J. (2018). UMAP: Uniform manifold approximation and
+  projection for dimension reduction. arXiv:1802.03426. https://arxiv.org/abs/1802.03426
+- Robertson, S., & Zaragoza, H. (2009). The probabilistic relevance framework: BM25 and beyond.
+  Foundations and Trends in Information Retrieval, 3(4), 333-389.
+  https://doi.org/10.1561/1500000019
+- Cormack, G. V., Clarke, C. L. A., & Buettcher, S. (2009). Reciprocal rank fusion outperforms
+  Condorcet and individual rank learning methods. In Proceedings of the 32nd International ACM
+  SIGIR Conference on Research and Development in Information Retrieval (pp. 758-759). ACM.
+  https://doi.org/10.1145/1571941.1572114
