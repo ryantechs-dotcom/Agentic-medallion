@@ -802,7 +802,9 @@ research-integrity rules), so scheduled checks use the dev set and its baselines
 - Re-validate the judge against fresh hand labels after any judge prompt or model change. The
   current check is 30 dev items, one annotator (agreement 0.50, kappa 0.25, judge stricter in
   all 15 disagreements; D22).
-- P2: anything the verifier rejects goes to `needs_human`; nothing is accepted automatically.
+- P2: a spec the verifier rejects goes back to the proposer once, and to `needs_human` if it
+  is still rejected or the data can't settle it (D25). `verified` specs get no human review in
+  this design, so review every `needs_human` card and a sample of `verified` specs.
 
 #### Limits of this plan
 
