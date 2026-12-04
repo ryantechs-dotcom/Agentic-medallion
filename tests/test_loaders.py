@@ -148,3 +148,11 @@ def test_repeated_sections_get_suffixes():
 def test_clean_heading_keeps_identifier_underscores():
     assert loaders.clean_heading("`hadm_id`") == "hadm_id"
     assert loaders.clean_heading("*_labevents_*") == "labevents"
+
+
+def test_doc_files_order_does_not_depend_on_the_operating_system(tmp_path):
+    """BPX_J and BPXO_J: plain sorted(glob) put them in opposite orders on Windows and macOS."""
+    for name in ("2017-2018_BPXO_J.htm", "2017-2018_BPX_J.htm", "2017-2018_ALQ_J.htm"):
+        (tmp_path / name).write_text("x")
+    names = [p.name for p in loaders.doc_files(tmp_path, "*.htm")]
+    assert names == ["2017-2018_ALQ_J.htm", "2017-2018_BPX_J.htm", "2017-2018_BPXO_J.htm"]
