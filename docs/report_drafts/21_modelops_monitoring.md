@@ -21,7 +21,8 @@
   changed a prompt's sha256 and the run no longer matched its files (D20). It is fixed and tested.
 - Changing a prompt means a new version, a dev comparison, and re-running every condition that
   shares it. The v1 vs v2 grounding ablation is the example: v2 raised C3's dev answerable
-  accuracy to 0.877 but its hallucination rate from 0.000 to 0.167 (D20).
+  accuracy to 0.877 in the Nov 10 run, but its hallucination rate from 0.000 to 0.167 (D20).
+  A re-run of the same setup scored 0.862, the dev baseline below (D21, D23).
 
 ## What to monitor
 
@@ -30,9 +31,9 @@ Baselines are the final test-split values (mean over 3 repeats) unless marked de
 
 | Signal | Field | Baseline | Proposed alert |
 |---|---|---|---|
-| Answerable accuracy (canary: dev set only) | `metrics.json` | dev: C3 0.862, C4 0.954 (D23, C3 re-run vs C4). Test, for reference: C3 0.702, C4 0.851 (D27) | a drop of at least 2 questions (the larger of that and the observed repeat range: C1 0.022, C2 0.042, C3/C4 0) on two runs in a row |
+| Answerable accuracy (canary: dev set only) | `metrics.json` | dev: C3 0.862, C4 0.954, i.e. 56 and 62 of 65 answerable (D23, C3 re-run vs C4). Test, for reference: C3 0.702, C4 0.851 (D27) | a drop of at least 2 of the 65 answerable dev questions on two runs in a row (two identical dev C3 runs differed on 1 question, D21) |
 | Hallucination rate on unanswerable questions | `metrics.json` | 0.000 on test (n = 8); dev C3 0.167, C4 0.250 (n = 12) | any rise over the dev baseline |
-| Confidently wrong answers | verdict mix | incorrect share C3 0.021, C4 0.007 | doubling |
+| Confidently wrong answers | verdict mix | incorrect, of 47 answerable test questions: C3 1 in each repeat, C4 0-1 (shares 0.021, 0.007) | 2 or more above the baseline count (one answer moves the share by 0.021) |
 | Abstention on answerable questions | verdict mix | dev: C3 0.046, C4 0.015 (D23 "wrong abstain"). Test, for reference: C3 0.156, C4 0.064 | change in either direction by more than 0.05; a jump means retrieval or the prompt changed |
 | Invalid citations (id not given to the model) | run outputs | 0.000 in every repeat | any value above 0 |
 | Citation support (second model, blind) | spot check, 80-item sample | C3 0.861, C4 0.682 fully supported; none unsupported | any "no" rating; support below baseline on a refreshed sample |

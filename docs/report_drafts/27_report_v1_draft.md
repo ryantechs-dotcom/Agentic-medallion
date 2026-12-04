@@ -390,7 +390,7 @@ through one seat, not a bare API call (D20); C4's SQL planner has no retry; gold
 reflect the team's reading of the docs (an acceptable-alternative judgment applies).
 
 
-<!-- Source: docs/report_drafts/25_p2_report_section.md @ 778985a (this branch; design only) -->
+<!-- Source: docs/report_drafts/25_p2_report_section.md @ this branch (design only; task 29 fixes) -->
 
 ### 3.2 Problem 2: schema mapping, single agent versus multi-agent
 
@@ -417,13 +417,15 @@ pipeline is the champion and the single agent the challenger (`src/medrag_p2/CLA
   (code to `concept_id`) are out of scope. Acceptable alternatives are written before any
   agent output exists, because the OMOP demo is one ETL team's choices. NHANES is excluded, as
   it has no external expert mapping.
-- **Split (D16, D24).** By whole source table. Dev is `patients` and `admissions`. The proposed
-  test tables are four `hosp` tables: `transfers`, `diagnoses_icd`, `prescriptions` and
+- **Split (D16, D24).** By whole source table. Dev is `patients` and `admissions`. The test
+  tables are four `hosp` tables: `transfers`, `diagnoses_icd`, `prescriptions` and
   `procedures_icd`. With dev they cover person, visit, visit_detail, care_site, death,
   observation, condition, drug and procedure targets. Two tables were swapped out: `icustays`,
   which the ETL never reads (ICU stays come from `transfers`), and `labevents`, whose lab item
   ids were renumbered between the release the OMOP demo used and v1.0, so no row-level check
   could pass without loosening the checker's rule.
+- **Size (D24).** The frozen reference mapping (v2, PR #40) has 78 rows. Dev has 21 source
+  columns and 33 rows, test 35 columns and 45 rows; 4 dev and 10 test rows are `not_mapped`.
 - **What mapping the test tables showed (D24).** Procedure codes without a Procedure-domain
   concept are dropped from the OMOP demo, procedure dates come from the admission's discharge
   time rather than `chartdate`, and some diagnosis codes land in both `condition_occurrence`
@@ -541,13 +543,20 @@ Per run, overall and per table, in `metrics.json`:
 Cleaning-rule correctness needs a judge and is not scored yet (D25). Each condition runs at
 least three times, and we report the mean and the spread (`src/medrag_p2/CLAUDE.md`).
 
+**Primary metric and win rule** (fixed before any real P2 run, PR #42). The headline is
+strict `f1` on the test split, as mean (min-max) over the repeats. The multi-agent pipeline
+wins if its mean strict F1 is higher and the two repeat ranges don't overlap; otherwise we
+report no clear difference. Every other metric, `f1_lenient` and cost included, is reported
+next to it but does not pick the winner. Strict is the headline because lenient recall can
+credit an acceptable alternative in place of a missed primary target (D24).
+
 #### Human in the loop: decision cards (task 19, PR #33)
 
 Specs that end as `needs_human` become decision cards. A card shows the question, the
 proposer's first and final spec, the verifier's verdicts, the documentation and data evidence,
 the impact of the default rule on the Bronze column, and the options. Approving applies a plain
-value-mapping rule through the read-only connection, writes a Silver preview and logs the
-decision; rejecting leaves the column unmapped. A rule that cannot run is refused rather
+value-mapping rule through the read-only connection, writes a Silver preview CSV and logs
+the decision; rejecting leaves the column unmapped. A rule that cannot run is refused rather
 than approved. The demo (`src/medrag_p2/decision_card.py`, PR #33) runs on a labelled
 mock (`patients.gender`, where the proposer swaps the gender concept ids and the verifier
 rejects the spec), not on a run result; a real card needs a multi-agent dev run.
@@ -566,12 +575,26 @@ rejects the spec), not on a run result; a real card needs a multi-agent dev run.
 - The answer-key guard is a substring check, so refused calls are counted rather than assumed
   impossible (`src/medrag_p2/tools.py`), and the monitoring plan reviews any above 0.
 
+#### Limitations
+
+- **Small reference set.** The test split has 35 source columns and 45 reference pairs from 100
+  demo patients, so one pair moves recall by about 0.02. The repeats measure run-to-run noise,
+  not the uncertainty from sampling so few columns, and we run no significance test.
+- **One ETL team's choices.** The reference follows one ETL and the OMOP demo it produced.
+  Acceptable alternatives soften this for the lenient metrics; the headline is strict.
+- **Field level only.** Concept values (D16) and cleaning-rule correctness (D25) are not
+  scored.
+- **The version conflict is given away.** The base prompt tells the agents that the
+  documentation describes v2.x and the data is v1.0 (`base_v1.txt`, "Things to know"), so
+  P2 cannot test whether agents notice that conflict on their own. P1's C4 is not told.
+
 #### Status
 
-D24-D26 are still PROPOSED. The reference mapping is under review in task 12 and will be
-frozen as `eval/p2/p2_ground_truth.csv`, with its sha256 logged in docs/DECISIONS.md (D16).
-The test results come from the task 18 runs (three per architecture, per the tracker) after
-that freeze, written to `results/<date>_p2_<condition>/` like every other run.
+D24 is DECIDED: the reference mapping is frozen as `eval/p2/p2_ground_truth.csv` (v2, sha256
+in D24; PR #40). D25 and D26 stay PROPOSED until the dev runs. **No real P2 run exists yet**;
+the pipeline is tested with a fake backend only. The test results come from the task 18 runs
+(three per architecture, per the tracker), written to `results/<date>_p2_<condition>/` like
+every other run.
 
 
 <!-- Source: docs/report_drafts/31_p3_scoped_out.md @ 00f13f1 -->
@@ -603,14 +626,15 @@ per-class confusion matrix, cost and latency.
 
 ## 4. Model Ops
 
-<!-- Source: docs/report_drafts/20_modelops_deployment.md @ 00f13f1 -->
+<!-- Source: docs/report_drafts/20_modelops_deployment.md @ this branch (00f13f1 + task 29 fixes) -->
 
 ### 4.1 Deployment architecture
 
 #### What we built
 
 The system answers documentation questions (P1) and proposes column mappings (P2) over three
-sources, and can check its answers against the data. It has five parts.
+sources, and can check its answers against the data. The P2 pipeline is built and tested with a
+fake backend; no real P2 run exists yet. It has five parts.
 
 ```
  data/docs (MIMIC, OMOP, NHANES)                data/project.duckdb  (frozen snapshot v1, read-only)
@@ -660,6 +684,16 @@ sources, and can check its answers against the data. It has five parts.
 Cost of the extra data step on the test split: about 2.2x the input tokens and 2.1x the latency of
 plain RAG (8,605 vs 3,866 tokens; 13.7 vs 6.5 s; D27).
 
+Dollar cost: every run records the CLI's list-price estimate (`answer_cost_usd_estimate` and
+`judge_cost_usd_estimate` in `metrics.json`); on the seat nothing is billed per call. On the
+test split (`results/2026-11-27_p1_<condition>_test_r1` to `_r3`), one run's answers cost
+$0.95-1.06 for C1, $1.15-12.12 for C2 (47 questions), $0.84-1.75 for C3 and $3.14-4.13 for C4.
+Per question in repeats 1 and 2 that is about $0.02 (C1), $0.26 (C2), $0.03 (C3) and $0.075
+(C4). Judging costs $0.53-0.66 per run. Repeat 3 is cheaper because more of its input was read
+from the prompt cache, which is priced lower: C2 read 1,447,899 of 1,477,641 input tokens from
+the cache in repeat 3, against 71,010 of 1,503,747 in repeat 1. Dollar figures therefore
+depend on cache hits, so we compare conditions on tokens and latency.
+
 #### Proposed deployment (design proposal, not built)
 
 If this were used by a data team rather than run as an experiment:
@@ -674,8 +708,16 @@ If this were used by a data team rather than run as an experiment:
   sha256 with every answer. Re-run the dev set after each rebuild (see the monitoring plan).
 - **Data access:** keep the database read-only, with the same single-statement and row-cap
   guards. Add a per-user query budget.
-- **Human in the loop:** P2 specs the verifier rejects go to `needs_human` (decision cards);
-  nothing is written to a Silver layer without approval.
+- **Data use:** C4's planning step and the P2 agents send query results to the model provider
+  as part of the prompt. That is fine for the open-access demo data. Full MIMIC-IV is
+  credentialed (D1), so a deployment on it needs a model setup that its data use agreement
+  allows; we did not assess which.
+- **Human in the loop:** in the multi-agent pipeline a spec the verifier rejects goes back to
+  the proposer once. If it is still rejected, or the verifier finds the data can't settle it,
+  it becomes `needs_human` and gets a decision card (D25). `verified` specs get no human
+  review in this design, and nothing builds a Silver layer: the only output is an approved
+  card's preview CSV. A deployment should also require sign-off on verified specs before a
+  Silver build, since the verifier's catch rate is measured, not assumed.
 - **Scale:** a vector database (or an approximate-nearest-neighbour index) only becomes
   worthwhile if the corpus grows by orders of magnitude. At 1,325 chunks the in-memory search
   is not the bottleneck; model calls are.
@@ -690,7 +732,7 @@ If this were used by a data team rather than run as an experiment:
   made an equality check match no rows). Data checks need their own review.
 
 
-<!-- Source: docs/report_drafts/21_modelops_monitoring.md @ 00f13f1 -->
+<!-- Source: docs/report_drafts/21_modelops_monitoring.md @ this branch (00f13f1 + task 29 fixes) -->
 
 ### 4.2 Prompt versioning and monitoring plan
 
@@ -710,7 +752,8 @@ If this were used by a data team rather than run as an experiment:
   changed a prompt's sha256 and the run no longer matched its files (D20). It is fixed and tested.
 - Changing a prompt means a new version, a dev comparison, and re-running every condition that
   shares it. The v1 vs v2 grounding ablation is the example: v2 raised C3's dev answerable
-  accuracy to 0.877 but its hallucination rate from 0.000 to 0.167 (D20).
+  accuracy to 0.877 in the Nov 10 run, but its hallucination rate from 0.000 to 0.167 (D20).
+  A re-run of the same setup scored 0.862, the dev baseline below (D21, D23).
 
 #### What to monitor
 
@@ -719,9 +762,9 @@ Baselines are the final test-split values (mean over 3 repeats) unless marked de
 
 | Signal | Field | Baseline | Proposed alert |
 |---|---|---|---|
-| Answerable accuracy (canary: dev set only) | `metrics.json` | dev: C3 0.862, C4 0.954 (D23, C3 re-run vs C4). Test, for reference: C3 0.702, C4 0.851 (D27) | a drop of at least 2 questions (the larger of that and the observed repeat range: C1 0.022, C2 0.042, C3/C4 0) on two runs in a row |
+| Answerable accuracy (canary: dev set only) | `metrics.json` | dev: C3 0.862, C4 0.954, i.e. 56 and 62 of 65 answerable (D23, C3 re-run vs C4). Test, for reference: C3 0.702, C4 0.851 (D27) | a drop of at least 2 of the 65 answerable dev questions on two runs in a row (two identical dev C3 runs differed on 1 question, D21) |
 | Hallucination rate on unanswerable questions | `metrics.json` | 0.000 on test (n = 8); dev C3 0.167, C4 0.250 (n = 12) | any rise over the dev baseline |
-| Confidently wrong answers | verdict mix | incorrect share C3 0.021, C4 0.007 | doubling |
+| Confidently wrong answers | verdict mix | incorrect, of 47 answerable test questions: C3 1 in each repeat, C4 0-1 (shares 0.021, 0.007) | 2 or more above the baseline count (one answer moves the share by 0.021) |
 | Abstention on answerable questions | verdict mix | dev: C3 0.046, C4 0.015 (D23 "wrong abstain"). Test, for reference: C3 0.156, C4 0.064 | change in either direction by more than 0.05; a jump means retrieval or the prompt changed |
 | Invalid citations (id not given to the model) | run outputs | 0.000 in every repeat | any value above 0 |
 | Citation support (second model, blind) | spot check, 80-item sample | C3 0.861, C4 0.682 fully supported; none unsupported | any "no" rating; support below baseline on a refreshed sample |

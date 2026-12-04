@@ -8,7 +8,8 @@
 ## What we built
 
 The system answers documentation questions (P1) and proposes column mappings (P2) over three
-sources, and can check its answers against the data. It has five parts.
+sources, and can check its answers against the data. The P2 pipeline is built and tested with a
+fake backend; no real P2 run exists yet. It has five parts.
 
 ```
  data/docs (MIMIC, OMOP, NHANES)                data/project.duckdb  (frozen snapshot v1, read-only)
@@ -58,6 +59,16 @@ sources, and can check its answers against the data. It has five parts.
 Cost of the extra data step on the test split: about 2.2x the input tokens and 2.1x the latency of
 plain RAG (8,605 vs 3,866 tokens; 13.7 vs 6.5 s; D27).
 
+Dollar cost: every run records the CLI's list-price estimate (`answer_cost_usd_estimate` and
+`judge_cost_usd_estimate` in `metrics.json`); on the seat nothing is billed per call. On the
+test split (`results/2026-11-27_p1_<condition>_test_r1` to `_r3`), one run's answers cost
+$0.95-1.06 for C1, $1.15-12.12 for C2 (47 questions), $0.84-1.75 for C3 and $3.14-4.13 for C4.
+Per question in repeats 1 and 2 that is about $0.02 (C1), $0.26 (C2), $0.03 (C3) and $0.075
+(C4). Judging costs $0.53-0.66 per run. Repeat 3 is cheaper because more of its input was read
+from the prompt cache, which is priced lower: C2 read 1,447,899 of 1,477,641 input tokens from
+the cache in repeat 3, against 71,010 of 1,503,747 in repeat 1. Dollar figures therefore
+depend on cache hits, so we compare conditions on tokens and latency.
+
 ## Proposed deployment (design proposal, not built)
 
 If this were used by a data team rather than run as an experiment:
@@ -72,8 +83,16 @@ If this were used by a data team rather than run as an experiment:
   sha256 with every answer. Re-run the dev set after each rebuild (see the monitoring plan).
 - **Data access:** keep the database read-only, with the same single-statement and row-cap
   guards. Add a per-user query budget.
-- **Human in the loop:** P2 specs the verifier rejects go to `needs_human` (decision cards);
-  nothing is written to a Silver layer without approval.
+- **Data use:** C4's planning step and the P2 agents send query results to the model provider
+  as part of the prompt. That is fine for the open-access demo data. Full MIMIC-IV is
+  credentialed (D1), so a deployment on it needs a model setup that its data use agreement
+  allows; we did not assess which.
+- **Human in the loop:** in the multi-agent pipeline a spec the verifier rejects goes back to
+  the proposer once. If it is still rejected, or the verifier finds the data can't settle it,
+  it becomes `needs_human` and gets a decision card (D25). `verified` specs get no human
+  review in this design, and nothing builds a Silver layer: the only output is an approved
+  card's preview CSV. A deployment should also require sign-off on verified specs before a
+  Silver build, since the verifier's catch rate is measured, not assumed.
 - **Scale:** a vector database (or an approximate-nearest-neighbour index) only becomes
   worthwhile if the corpus grows by orders of magnitude. At 1,325 chunks the in-memory search
   is not the bottleneck; model calls are.

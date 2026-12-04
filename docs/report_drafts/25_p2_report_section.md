@@ -4,8 +4,9 @@
      Every fact cites its source: D5, D16, D24, D25, D26 in docs/DECISIONS.md, docs/contracts.md
      sections 4, 5, 7, 10 and 11, configs/p2.yaml, configs/base.yaml, src/medrag_p2/ (CLAUDE.md,
      tools.py, agents.py, scoring.py, prompts/) and PR #33 (decision cards, merged).
-     D24-D26 are still PROPOSED. D24's table, column and row counts are under review in task 12,
-     so none are quoted here. -->
+     2026-12-03 (Ryan, task 29 peer review): D24 is DECIDED and the reference mapping is frozen
+     (v2, PR #40), so its counts are quoted; primary metric and win rule from PR #42; added
+     Limitations. D25-D26 are still PROPOSED. -->
 
 # Problem 2: schema mapping, single agent versus multi-agent
 
@@ -32,13 +33,15 @@ pipeline is the champion and the single agent the challenger (`src/medrag_p2/CLA
   (code to `concept_id`) are out of scope. Acceptable alternatives are written before any
   agent output exists, because the OMOP demo is one ETL team's choices. NHANES is excluded, as
   it has no external expert mapping.
-- **Split (D16, D24).** By whole source table. Dev is `patients` and `admissions`. The proposed
-  test tables are four `hosp` tables: `transfers`, `diagnoses_icd`, `prescriptions` and
+- **Split (D16, D24).** By whole source table. Dev is `patients` and `admissions`. The test
+  tables are four `hosp` tables: `transfers`, `diagnoses_icd`, `prescriptions` and
   `procedures_icd`. With dev they cover person, visit, visit_detail, care_site, death,
   observation, condition, drug and procedure targets. Two tables were swapped out: `icustays`,
   which the ETL never reads (ICU stays come from `transfers`), and `labevents`, whose lab item
   ids were renumbered between the release the OMOP demo used and v1.0, so no row-level check
   could pass without loosening the checker's rule.
+- **Size (D24).** The frozen reference mapping (v2, PR #40) has 78 rows. Dev has 21 source
+  columns and 33 rows, test 35 columns and 45 rows; 4 dev and 10 test rows are `not_mapped`.
 - **What mapping the test tables showed (D24).** Procedure codes without a Procedure-domain
   concept are dropped from the OMOP demo, procedure dates come from the admission's discharge
   time rather than `chartdate`, and some diagnosis codes land in both `condition_occurrence`
@@ -156,13 +159,20 @@ Per run, overall and per table, in `metrics.json`:
 Cleaning-rule correctness needs a judge and is not scored yet (D25). Each condition runs at
 least three times, and we report the mean and the spread (`src/medrag_p2/CLAUDE.md`).
 
+**Primary metric and win rule** (fixed before any real P2 run, PR #42). The headline is
+strict `f1` on the test split, as mean (min-max) over the repeats. The multi-agent pipeline
+wins if its mean strict F1 is higher and the two repeat ranges don't overlap; otherwise we
+report no clear difference. Every other metric, `f1_lenient` and cost included, is reported
+next to it but does not pick the winner. Strict is the headline because lenient recall can
+credit an acceptable alternative in place of a missed primary target (D24).
+
 ## Human in the loop: decision cards (task 19, PR #33)
 
 Specs that end as `needs_human` become decision cards. A card shows the question, the
 proposer's first and final spec, the verifier's verdicts, the documentation and data evidence,
 the impact of the default rule on the Bronze column, and the options. Approving applies a plain
-value-mapping rule through the read-only connection, writes a Silver preview and logs the
-decision; rejecting leaves the column unmapped. A rule that cannot run is refused rather
+value-mapping rule through the read-only connection, writes a Silver preview CSV and logs
+the decision; rejecting leaves the column unmapped. A rule that cannot run is refused rather
 than approved. The demo (`src/medrag_p2/decision_card.py`, PR #33) runs on a labelled
 mock (`patients.gender`, where the proposer swaps the gender concept ids and the verifier
 rejects the spec), not on a run result; a real card needs a multi-agent dev run.
@@ -181,9 +191,23 @@ rejects the spec), not on a run result; a real card needs a multi-agent dev run.
 - The answer-key guard is a substring check, so refused calls are counted rather than assumed
   impossible (`src/medrag_p2/tools.py`), and the monitoring plan reviews any above 0.
 
+## Limitations
+
+- **Small reference set.** The test split has 35 source columns and 45 reference pairs from 100
+  demo patients, so one pair moves recall by about 0.02. The repeats measure run-to-run noise,
+  not the uncertainty from sampling so few columns, and we run no significance test.
+- **One ETL team's choices.** The reference follows one ETL and the OMOP demo it produced.
+  Acceptable alternatives soften this for the lenient metrics; the headline is strict.
+- **Field level only.** Concept values (D16) and cleaning-rule correctness (D25) are not
+  scored.
+- **The version conflict is given away.** The base prompt tells the agents that the
+  documentation describes v2.x and the data is v1.0 (`base_v1.txt`, "Things to know"), so
+  P2 cannot test whether agents notice that conflict on their own. P1's C4 is not told.
+
 ## Status
 
-D24-D26 are still PROPOSED. The reference mapping is under review in task 12 and will be
-frozen as `eval/p2/p2_ground_truth.csv`, with its sha256 logged in docs/DECISIONS.md (D16).
-The test results come from the task 18 runs (three per architecture, per the tracker) after
-that freeze, written to `results/<date>_p2_<condition>/` like every other run.
+D24 is DECIDED: the reference mapping is frozen as `eval/p2/p2_ground_truth.csv` (v2, sha256
+in D24; PR #40). D25 and D26 stay PROPOSED until the dev runs. **No real P2 run exists yet**;
+the pipeline is tested with a fake backend only. The test results come from the task 18 runs
+(three per architecture, per the tracker), written to `results/<date>_p2_<condition>/` like
+every other run.
