@@ -1,12 +1,15 @@
-<!-- Tracker task 22 (P1 part, Ryan). Draft for the "Embeddings, similarity heatmap, output
+<!-- Tracker task 22 (Ryan). Draft for the "Embeddings, similarity heatmap, output
      inspection" section. Every failure number below comes from
      results/2026-12-02_p1_failure_table/ (table.md, failures.csv; built by
      scripts/p1_failure_table.py at commit 8d1a185 from the 12 final test runs at 0b80f1e;
      Drive 04_results/p1/2026-12-02_p1_failure_table/). Figure numbers come from the Drive
      table 04_results/p3/2026-12-01_p3_eda_text_rerun/tables/
      component_vs_omop_table_similarity.csv; judge-agreement numbers from D22 in
-     docs/DECISIONS.md. Quoted answers are from the runs' outputs.jsonl. P2 inspection waits on
-     task 18. -->
+     docs/DECISIONS.md. Quoted answers are from the runs' outputs.jsonl. P2 part: every number
+     comes from results/2026-12-05_p2_failure_table/ (table.md, failures.csv; built by
+     scripts/p2_failure_table.py at commit aaed81e from the 6 P2 test runs at dde48b2;
+     Drive 04_results/p2/2026-12-05_p2_failure_table/). Gold-row notes (P2-0nn) are from
+     eval/p2/p2_ground_truth.csv. -->
 
 # Embeddings and output inspection
 
@@ -87,4 +90,69 @@ sampling accident.
 
 ## P2 output inspection
 
-After task 18 (P2 runs not available yet).
+From `results/2026-12-05_p2_failure_table/` (`table.md`, `failures.csv`), built by
+`scripts/p2_failure_table.py` at commit `aaed81e` from the 6 P2 test runs at `dde48b2` (Drive
+`04_results/p2/2026-12-05_p2_failure_table/`). Shares are of the scored final specs (all
+statuses) or of the 45 gold pairs, mean (min–max) over the 3 repeats. The script refuses to
+write unless its recomputed strict precision and recall equal every run's `metrics.json`.
+
+| Outcome | Single agent | Multi-agent |
+|---|---|---|
+| Strict hit | 0.634 (0.621–0.644) | 0.588 (0.567–0.610) |
+| Acceptable alternative | 0.169 (0.152–0.182) | 0.175 (0.167–0.186) |
+| Right OMOP table, wrong field | 0.127 (0.091–0.152) | 0.152 (0.138–0.167) |
+| Wrong OMOP table | 0.000 (0.000–0.000) | 0.000 (0.000–0.000) |
+| Said not mapped (the gold has a target) | 0.058 (0.051–0.073) | 0.062 (0.051–0.069) |
+| Mapped a column the gold leaves unmapped | 0.012 (0.000–0.018) | 0.023 (0.000–0.035) |
+| Gold pairs missed | 0.193 (0.156–0.222) | 0.230 (0.200–0.244) |
+| Stable failures (in every repeat) | 12 | 18 |
+
+**Design choices.** A spec's kind compares its normalised target with the column's gold pairs
+and acceptable alternatives, as `medrag_p2.scoring` does, so the hits and misses here add up to
+the reported precision and recall. As for P1, we illustrate with stable failures, the ones
+that recur in all 3 repeats.
+
+## P2 failure patterns
+
+1. **No wrong tables.** Neither architecture put a spec in an OMOP table the reference doesn't
+   use for that column. The errors are about which field, or whether to map the column at all.
+2. **Extra fields derived through a join.** Most right-table, wrong-field specs are `derived`
+   (single 17 of 22, multi 21 of 27, summed over the repeats). The largest group maps
+   `diagnoses_icd.hadm_id` to the condition dates by joining `admissions` (single 7 specs, multi
+   11). The rule is close to what the ETL does (it starts at COALESCE(edregtime, admittime)), but
+   the reference credits those dates to the `admissions` columns (P2-047), so they count as wrong.
+   The single agent also derives `visit_detail.admitting_source_value` and
+   `discharge_to_source_value` from `careunit` in every repeat (in repeat 1 with LAG and LEAD over
+   the stays), which the ETL doesn't do.
+3. **ETL-specific choices the reference itself calls defensible.** Six of the single agent's
+   12 stable failures, and 6 of the multi-agent pipeline's 18, are on four columns where the
+   OHDSI ETL made one particular choice. Both architectures:
+   - take `dose_unit_rx` for `drug_exposure.dose_unit_source_value`, where the ETL uses
+     `form_unit_disp` (the reference note on P2-066 calls the agents' choice "defensible");
+   - call `pharmacy_id` not mapped, although the ETL joins on it to build `drug_source_value`
+     (P2-054: "arguable");
+   - map `procedures_icd.chartdate`, which the ETL ignores (D24).
+
+   These are not listed as acceptable alternatives in the frozen reference, so they count
+   against both the strict and the lenient scores. We leave the reference unchanged (D24) and
+   report them as a limit of scoring against one ETL.
+4. **Domain routing.** Both architectures miss `diagnoses_icd.icd_code` to
+   `observation.observation_source_value` in every repeat. They send every diagnosis code to
+   `condition_occurrence`, while the ETL routes each code by its concept's domain (P2-049, D24).
+   This is part of why `diagnoses_icd` has the lowest F1 of the four tables.
+5. **Identifier keys.** The single agent builds `visit_detail_id` from `transfers.transfer_id`
+   in every repeat, where the reference puts a concatenated key in `visit_detail_source_value`
+   and generates the ID. The multi-agent pipeline misses that pair in every repeat.
+6. **What the verifier flags.** The multi-agent pipeline left 0.224 (0.083–0.375) of its wrong
+   final specs `needs_human`, and 0.118 (0.114–0.128) of its right ones. Wrong specs are
+   flagged at about twice the rate of right ones, but most of them pass as `verified`, so a
+   decision card shows the reviewer a mix of right and wrong specs.
+
+## P2 limitations
+
+- One reference ETL. Patterns 2, 3 and 5 are at least partly disagreements with that ETL's
+  choices, not mapping mistakes (D24's "one ETL team's choices").
+- 35 test columns and 45 gold pairs, so a single recurring miss moves a share by about 0.02.
+- Cleaning-rule correctness and concept values are not scored (D25), so a spec with the right
+  target and a wrong rule counts as a hit.
+- Spec kinds use the target alone. A spec with the right target for the wrong reason is a hit.
