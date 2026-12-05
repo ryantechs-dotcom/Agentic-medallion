@@ -4,10 +4,14 @@ A multi-agent run ends with some specs `needs_human`: the verifier rejected the 
 the proposer revised it, and the verifier rejected it again (agents.py). A card puts one such
 spec in front of a reviewer with what the proposer first wrote, what the verifier found, and
 the evidence. The reviewer approves (optionally with an edited rule) or rejects it. An approved
-cleaning rule of the form `A -> x, B -> y, else z` is then applied to the Bronze column, so the
-reviewer sees its effect on the data before anything is built on it. A rule of any other shape
-(free text, SQL) or one whose values match no source value can't be approved here: it is
-refused, and the reviewer edits it or rejects the card. NHANES tables are refused (P2 excludes
+cleaning rule is then applied to the Bronze column, so the reviewer sees its effect on the data
+before anything is built on it. Two rule shapes run: a value mapping `A -> x, B -> y, else z`,
+and a single SQL expression over the source table's own columns, such as
+`COALESCE(stoptime, starttime)` (checked against a strict allowlist: known functions and the
+table's columns only, so no sub-queries, other tables or statements). A rule of any other shape
+(free text, an expression that fails the allowlist or does not run) or a mapping whose values
+match no source value can't be approved here: it is refused, and the reviewer edits it or
+rejects the card. NHANES tables are refused (P2 excludes
 NHANES, and its special codes 7/9, 77/99 must never be mapped as values).
 
     python -m medrag_p2.decision_card --mock                  # MOCK spec, asks in the terminal
@@ -42,6 +46,14 @@ IDENT = re.compile(r"^[A-Za-z0-9_]+$")
 LABEL = re.compile(r"\s*\([^()]*\)$")         # `8532 (FEMALE)`: the label is not the value
 ACTIONS = ("approve", "reject")
 REFUSED_SCHEMA_PREFIXES = ("nhanes_",)
+# words a rule expression may use besides the source table's column names
+SQL_WORDS = frozenset(
+    "cast try_cast coalesce nullif upper lower trim ltrim rtrim substr substring abs round "
+    "length case when then else end and or not is null in between like as true false "
+    "date timestamp varchar text integer int bigint double float decimal boolean".split())
+SQL_TOKEN = re.compile(r"\s+|'(?:[^']|'')*'|\d+(?:\.\d+)?|[A-Za-z_][A-Za-z0-9_]*"
+                       r"|<=|>=|<>|!=|\|\||[(),=<>+\-*/]")
+PREVIEW_ROWS = 50                    # changed rows kept in an expression rule's preview
 
 
 def needs_human_specs(row: dict) -> list[dict]:
@@ -153,15 +165,53 @@ def not_executable(rule: str, reason: str, unmatched: list[str] | None = None) -
             "unmatched_keys": unmatched or []}
 
 
+def sql_expression(rule: str, column: str, columns: set[str]) -> str | None:
+    """`rule` as a SQL expression if it passes the allowlist, else None: every token is a
+    literal, an operator, a word in SQL_WORDS or a column of the source table, the rule
+    mentions the spec's own column, and nothing else (no `;`, quotes around names, comments,
+    dots or prose) is in it."""
+    text, tokens, pos = rule.strip().rstrip("."), [], 0
+    while pos < len(text):
+        match = SQL_TOKEN.match(text, pos)
+        if match is None:
+            return None
+        tokens.append(match.group())
+        pos = match.end()
+    words = {t.lower() for t in tokens if re.match(r"[A-Za-z_]", t)}
+    if column.lower() not in words or not words <= SQL_WORDS | {c.lower() for c in columns}:
+        return None
+    return text
+
+
+def apply_expression(con, spec: dict, rule: str, expression: str) -> dict:
+    """Run a SQL-expression rule over its Bronze table, read only. Compares the result with
+    the source column as text and keeps the first PREVIEW_ROWS changed rows as the preview.
+    A rule that fails to run is reported as not executable."""
+    schema, table, column = spec["source_schema"], spec["source_table"], spec["source_column"]
+    base = (f'WITH t AS (SELECT CAST("{column}" AS VARCHAR) AS src, '
+            f'CAST(({expression}) AS VARCHAR) AS silver FROM "{schema}"."{table}") ')
+    try:
+        total, null_result, null_source, changed = con.execute(
+            base + "SELECT COUNT(*), COUNT(*) FILTER (WHERE silver IS NULL), "
+            "COUNT(*) FILTER (WHERE src IS NULL), "
+            "COUNT(*) FILTER (WHERE silver IS DISTINCT FROM src) FROM t").fetchone()
+        sample = con.execute(base + "SELECT src, silver FROM t WHERE silver IS DISTINCT FROM src "
+                             f"LIMIT {PREVIEW_ROWS}").fetchall()
+    except Exception as exc:     # the expression is a model's text: any engine error means no
+        return not_executable(rule, f"the SQL expression does not run: {str(exc)[:120]}")
+    return {"executable": True, "rule": rule, "kind": "expression", "expression": expression,
+            "rows": [{"source_value": src, "n": 1, "silver_value": silver}
+                     for src, silver in sample],
+            "n_rows": total, "n_changed": changed, "n_null_result": null_result,
+            "n_null_source": null_source, "unmatched_keys": []}
+
+
 def apply_rule(con, spec: dict, rule: str) -> dict:
-    """Apply `rule` to the spec's Bronze column and report the effect: one row per distinct
-    source value with its count and the Silver value, plus the rule keys that match no source
-    value. Read-only. Returns {"executable": False, "reason": ...} for a rule that is not a
-    plain mapping, matches no source value, or targets a refused (NHANES) schema."""
-    parsed = parse_rule(rule)
-    if parsed is None:
-        return not_executable(rule, "rule is not 'A -> x, ..., else z' with one value per "
-                              "key; implement it by hand or edit it")
+    """Apply `rule` to the spec's Bronze column and report the effect. A value mapping gives one
+    row per distinct source value with its count and Silver value, plus the rule keys that match
+    no source value; a SQL expression gives its counts and a preview of the changed rows (see
+    `apply_expression`). Read-only. Returns {"executable": False, "reason": ...} for a rule of
+    another shape, a mapping that matches no source value, or an NHANES table."""
     parts = [spec["source_schema"], spec["source_table"], spec["source_column"]]
     if not all(IDENT.match(p) for p in parts):
         raise ValueError(f"unsafe identifier in {parts}")
@@ -169,6 +219,17 @@ def apply_rule(con, spec: dict, rule: str) -> dict:
     if schema.lower().startswith(REFUSED_SCHEMA_PREFIXES):
         return not_executable(rule, f"{schema} is NHANES: P2 excludes it, and its special "
                               "codes (7/9, 77/99, ...) must never be mapped as values")
+    parsed = parse_rule(rule)
+    if parsed is None:
+        columns = {r[0] for r in con.execute(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_schema = ? AND table_name = ?", [schema, table]).fetchall()}
+        expression = sql_expression(rule, column, columns)
+        if expression is None:
+            return not_executable(rule, "rule is not 'A -> x, ..., else z' with one value per "
+                                  "key, nor a single SQL expression over the source table's "
+                                  "columns; implement it by hand or edit it")
+        return apply_expression(con, spec, rule, expression)
     values = con.execute(f'SELECT "{column}", COUNT(*) FROM "{schema}"."{table}" '
                          f'GROUP BY 1 ORDER BY 2 DESC').fetchall()
     mapping, default = parsed
@@ -193,6 +254,12 @@ def apply_rule(con, spec: dict, rule: str) -> dict:
 
 def applied_summary(applied: dict) -> dict:
     """The short form of `apply_rule`'s result that goes into the decision record."""
+    if applied.get("kind") == "expression":
+        return {"kind": "expression", "expression": applied["expression"],
+                "n_rows": applied["n_rows"], "n_changed": applied["n_changed"],
+                "n_null_result": applied["n_null_result"],
+                "n_null_source": applied["n_null_source"],
+                "sample": [[r["source_value"], r["silver_value"]] for r in applied["rows"][:5]]}
     counts: dict[str, int] = {}
     for row in applied["rows"]:
         if row["silver_value"] is not None:
@@ -294,6 +361,13 @@ def summarize(applied: dict) -> str:
     extra = [f"Rule keys matching no source value: {', '.join(unmatched)}"] if unmatched else []
     if not applied["executable"]:
         return "\n".join([f"Rule not applied: {applied['reason']}"] + extra)
+    if applied.get("kind") == "expression":
+        shown = applied["rows"][:5]
+        return "\n".join(
+            [f"Rule run as SQL on {applied['n_rows']} rows: {applied['n_changed']} change from "
+             f"the source value, {applied['n_null_result']} give null "
+             f"({applied['n_null_source']} null in the source). First changed rows:"]
+            + [f"  {r['source_value']} -> {r['silver_value']}" for r in shown])
     lines = [f"Rule applied to {applied['n_rows']} rows "
              f"({applied['n_unmapped']} unmapped, {applied['n_null_source']} null source):"]
     lines += [f"  {r['source_value']!s:>6} x {r['n']:<4} -> {r['silver_value']}"

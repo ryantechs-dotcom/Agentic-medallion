@@ -366,3 +366,63 @@ def test_cli_on_a_multi_agent_run_folder(cli, tmp_path, capsys):
     assert decision["applied"]["counts"] == {"8507": 57, "8532": 43}
     assert json.loads(json.dumps(decision)) == decision
     assert (folder / decision["preview_csv"]).exists()
+
+
+# ---- SQL-expression rules (real cards: the proposer's rules are usually SQL, not mappings)
+def times_db():
+    con = duckdb.connect()
+    con.execute("CREATE SCHEMA s")
+    con.execute("CREATE TABLE s.t AS SELECT * FROM (VALUES "
+                "(TIMESTAMP '2100-01-01 10:00', TIMESTAMP '2100-01-02 10:00'), "
+                "(TIMESTAMP '2100-01-05 10:00', TIMESTAMP '2100-01-04 10:00'), "
+                "(TIMESTAMP '2100-01-06 10:00', NULL)) v(starttime, stoptime)")
+    return con
+
+
+def times_spec():
+    return {"source_schema": "s", "source_table": "t", "source_column": "stoptime"}
+
+
+@pytest.mark.parametrize("rule", [
+    "COALESCE(stoptime, starttime)", "CAST(stoptime AS DATE).",
+    "CASE WHEN stoptime < starttime THEN starttime ELSE stoptime END",
+    "TRY_CAST(stoptime AS VARCHAR)"])
+def test_sql_expression_over_the_tables_own_columns_is_accepted(rule):
+    columns = {"starttime", "stoptime"}
+    assert dc.sql_expression(rule, "stoptime", columns) == rule.rstrip(".")
+
+
+@pytest.mark.parametrize("rule", [
+    "COALESCE(stoptime, starttime). The 14 nulls fall back to starttime.",   # prose after it
+    "stoptime; DROP TABLE t", "(SELECT 1)", "omop_demo_v0_9.person.gender_concept_id",
+    "COALESCE(stoptime, other_table)", 'COALESCE("stoptime", starttime)', "starttime",
+    "stoptime -- comment", "trim and lower-case"])
+def test_other_rules_fail_the_allowlist(rule):
+    assert dc.sql_expression(rule, "stoptime", {"starttime", "stoptime"}) is None
+
+
+def test_expression_rule_reports_changed_null_and_preview_rows():
+    rule = "CASE WHEN stoptime IS NULL OR stoptime < starttime THEN starttime ELSE stoptime END"
+    applied = dc.apply_rule(times_db(), times_spec(), rule)
+    assert applied["executable"] and applied["kind"] == "expression"
+    assert applied["n_rows"] == 3 and applied["n_null_source"] == 1
+    assert applied["n_changed"] == 2 and applied["n_null_result"] == 0   # inverted + null row
+    assert len(applied["rows"]) == 2
+    assert "2 change from the source value" in dc.summarize(applied)
+
+
+def test_expression_that_does_not_run_is_not_executable():
+    applied = dc.apply_rule(times_db(), times_spec(), "CAST(stoptime AS INTEGER)")
+    assert applied["executable"] is False and "does not run" in applied["reason"]
+
+
+def test_expression_rule_can_be_approved_and_logged():
+    row = dc.mock_row()
+    card = dc.build_card(row, "patients.gender")
+    card["spec"] = dict(card["spec"], source_schema="s", source_table="t",
+                        source_column="stoptime", transform_rule="COALESCE(stoptime, starttime)")
+    applied = dc.apply_rule(times_db(), card["spec"], "COALESCE(stoptime, starttime)")
+    decision = dc.decide(card, "approve", "jack", applied=applied,
+                         git={"git_commit": "x", "git_dirty": False})
+    assert decision["status"] == "verified" and decision["applied"]["kind"] == "expression"
+    assert decision["applied"]["n_changed"] == 1
