@@ -128,8 +128,8 @@ list a refusal code. Of those 151, 83 use 7 (and 9 for "don't know"); the rest u
 codebooks, whereas Table 3 counts codes that occur in the data (122 columns), so the two figures
 answer different questions. It supports reading each variable's own codebook entry in Problem 2.
 
-**Embedding structure (bge-small-en-v1.5, the retriever's model).** In a UMAP projection the
-three sources form three clearly separate clusters, so cross-source confusion in retrieval
+**Embedding structure (bge-small-en-v1.5, the retriever's model).** In a UMAP projection (Figure 1)
+the three sources form three clearly separate clusters, so cross-source confusion in retrieval
 should be low. Inside NHANES, components form loose bands: the smoking (SMQ_J), diabetes (DIQ_J)
 and medical-conditions (MCQ_J) files are visibly separate, the two blood-pressure files (BPX_J,
 BPXO_J) lie along one line, and the lab files (cholesterol, triglycerides, HDL, glucose, HbA1c)
@@ -137,12 +137,23 @@ overlap one another. A small group at the lower right mixes several components; 
 inspected it. A source filter should therefore change little for Problem 1, while a component
 filter may help inside NHANES.
 
-**Component-to-table similarity is a weak prior.** Cosine similarity between NHANES components
-and OMOP tables spans only 0.63 to 0.75. The top pair is demographics with `person` (0.752),
-but `drug_exposure` scores 0.74 for the prescription, diabetes, medical-conditions and
-demographics files alike, so it is a generic match rather than evidence. For Problem 2 this is a
-weak prior on candidate mappings; the agent still has to check each proposed mapping against the
-data.
+![Figure 1: UMAP of the corpus records by source, and NHANES records by component](figures/umap_source_component.png)
+
+*Figure 1. UMAP of the documentation corpus records embedded with bge-small-en-v1.5, coloured
+by source (left) and, for NHANES only, by component (right). Source: Drive
+`04_results/p3/2026-12-01_p3_eda_text_rerun/figures/`.*
+
+**Component-to-table similarity is a weak prior.** Cosine similarity between NHANES components and
+OMOP tables (Figure 2) spans only 0.63 to 0.75. The top pair is demographics with `person` (0.752),
+but `drug_exposure` scores 0.74 for the prescription, diabetes, medical-conditions and demographics
+files alike, so it is a generic match rather than evidence. For Problem 2 this is a weak prior on
+candidate mappings; the agent still has to check each proposed mapping against the data.
+
+![Figure 2: cosine similarity between NHANES components and OMOP tables](figures/similarity_heatmap_component_omop.png)
+
+*Figure 2. Cosine similarity between the centroids of 14 NHANES components and 10 OMOP tables
+(bge-small-en-v1.5). Values: `tables/component_vs_omop_table_similarity.csv` in the same Drive
+folder as Figure 1.*
 
 **A label can differ from the question asked.** The lowest label-to-question similarity comes
 from the DIQ175 series (0.50 to 0.55 for labels such as "Race" or "Family history" under one
