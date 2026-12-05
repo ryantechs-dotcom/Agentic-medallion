@@ -980,6 +980,13 @@ section 9), so the numbers in this report trace to a run folder or a decision en
 - **Research integrity.** Evaluation sets and reference mappings are built before the system they
   score, gold answers are never edited to match outputs, test splits are used only for final runs,
   and report numbers come only from run folders (contributor guide).
+- **Use of AI tools.** We used Claude, through Claude Code, as a coding and writing assistant. It
+  drafted code, tests, documentation and report text, which team members reviewed and merged
+  through pull requests. It also drafted the Problem 2 reference-mapping rows (marked `author =
+  Claude (draft)` and reviewed before the freeze, D16, D24) and seven notes on Problem 1 judge
+  labels whose verdicts were Ryan's (D22). In the experiments, Claude Opus 5.5 is the system under
+  test and the judge, and Gemini is the citation-support checker (section 3.1). Every reported
+  number comes from a run folder, not from a model's summary.
 
 **Timeline.** Planned dates are the tracker's due dates, or the Problem 1 plan's milestones
 (`docs/PROBLEM1_PLAN.md`) where the tracker has no task; actual dates come from the repository
