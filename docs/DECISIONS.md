@@ -702,7 +702,7 @@ starting with "Refused" or "Don't know" counted. Two other labels looked like no
   above. Real P2 runs read only this file (`configs/p2.yaml`). Any later change is a new
   version with its reason here.
 
-## D25 - PROPOSED (Skylar, 2026-11-24): P2 agent design for #14 and #15
+## D25 - DECIDED (Skylar, 2026-11-24; Ryan, 2026-12-05): P2 agent design for #14 and #15
 - **One step loop for both architectures** (`medrag_p2.agents.run_agent`) over the P1 backend
   (`claude_cli`, `claude-opus-5-5`, effort `high`). The backend makes one stateless call with no
   tools, so each call returns one JSON step (call a tool, or finish) and the next call gets the
@@ -729,8 +729,14 @@ starting with "Refused" or "Don't know" counted. Two other labels looked like no
   needs `--confirm-test`. Fake runs (`--backend fake`) exercise the pipeline without a model.
 - **Revisit if:** one dev run shows a table takes too long on the seat (then effort `medium`
   for both, or fewer steps), or the verifier rejects nearly everything (prompt, on dev only).
+- **Decided (Ryan, 2026-12-05), after the dev runs, for the deadline; Skylar can amend:**
+  `results/2026-12-05_p2_single_dev_r1` and `_multi_dev_r1` (commit 8724e0d, clean tree) ran
+  without backend errors. Wall time was 381 s (single) and 518 s (multi) for the two dev tables,
+  so effort and steps stay as they are. The verifier flagged 2 of 25 right first-round specs
+  (false-alarm rate 0.08) and sent 6 specs to `needs_human`, so it does not reject nearly
+  everything. No setting changes before the test runs.
 
-## D26 - PROPOSED (Ryan, 2026-11-27): P2 step budgets end in a forced finish; stop/resume for P2 runs
+## D26 - DECIDED (Ryan, 2026-12-05): P2 step budgets end in a forced finish; stop/resume for P2 runs
 Amends D25 (Skylar's agent design) before any real P2 run. Code in `src/medrag_p2/agents.py`
 and `run.py`. Merged without Skylar's review to unblock #18; her review follows the
 merge (as for #2, D17).
@@ -758,6 +764,9 @@ merge (as for #2, D17).
   changed settings or a moved HEAD).
 - **Revisit if:** dev runs show many warnings (then raise the budget or lower effort, on dev
   only, per D25).
+- **Decided (Ryan, 2026-12-05), after the dev runs:** neither dev run had a table with a
+  warning or an error (`tables_with_warning` and `tables_with_error` empty), so the budgets
+  stay as they are for the test runs.
 
 ## D27 - PROPOSED (Ryan, 2026-11-27): P1 final test results (#17)
 Merged without Nikhil's review (#17 owner) to unblock #23 and #24; Nikhil's review
@@ -832,3 +841,60 @@ follows the merge (as for #2, D17).
   07_report/28_deck_v3_draft (issue #31 item 3). `docs/PROJECT_CONTEXT.md` and
   `docs/contracts.md` section 8 are marked accordingly.
   `src/medrag_p3/` keeps only the Bronze profiler (task 7), which is not P3-specific.
+
+## D29 - DECIDED (Ryan, 2026-12-05): P2 primary metric and win rule
+Set before any real P2 run (none exists yet; `04_results/p2/` is empty), as the
+research-integrity rule asks. Answers the PR #36 peer-review comment that P2 lists ten metrics
+and marks none primary (task 29).
+- **Primary metric:** pair-level strict `f1` (`metrics.json` `overall`) on the test split, as
+  mean (min-max) over the repeats (`scripts/p2_results_table.py`).
+- **Repeats:** three per architecture, or two if time runs short (task 18's fallback). This
+  amends "At least 3 runs per condition" in `src/medrag_p2/CLAUDE.md`; Skylar, who owns that
+  file, updates it.
+- **Win rule:** the architecture with the higher mean strict F1 wins if the two repeat
+  ranges (min-max) don't overlap, whichever architecture that is. Ranges that touch (one's
+  min equals the other's max) count as overlapping. Otherwise we report "no clear
+  difference". The same rule applies with 2 repeats (task 18's fallback). If the two
+  architectures end with different repeat counts, the rule is applied as is and both counts
+  are reported.
+- **A repeat with no F1:** if a repeat makes no specs, `f1` is None and
+  `scripts/p2_results_table.py` leaves it out of the mean (`table.md` then shows `n=k`). For
+  the win rule it counts as F1 = 0: making no specs is an outcome of the architecture, like a
+  forced finish (D26). Only a backend failure (D26 `error`) is re-run. The verdict is
+  therefore computed from `summary.json` `overall.f1.values` with None as 0, not from the
+  table's mean.
+- **Secondary, reported but never used to pick the winner:** `f1_lenient`, precision and
+  recall (strict and lenient), top-1 and top-3 accuracy, `mapping_type_accuracy`,
+  `evidence_valid_share`, the verifier catch and false-alarm rates (multi only) and cost
+  (model calls, tool calls, tokens, latency, `cost_usd_estimate`). The comparison is made at
+  the reported cost, since step budgets are not equalised (D25).
+- **Why strict:** on the test split, lenient recall lets an acceptable alternative stand in
+  for a missed primary on 4 mapped columns (`diagnoses_icd.icd_code`,
+  `procedures_icd.icd_code`, `prescriptions.ndc`, `prescriptions.drug`), plus 4 `not_mapped`
+  columns with alternatives (D24's 6 + 6 count both splits). So it can credit a mapping the
+  reference doesn't choose. Strict scores only the reference pairs. This matches the headline
+  named in the PR #40 review.
+- **Limits:** the test split has 35 columns and 45 reference pairs (D24), and the repeats
+  measure run-to-run noise, not the uncertainty from sampling so few columns. So "no
+  overlap" is a weak bar, and the report says so. Cleaning-rule correctness is not scored
+  (D25).
+- **Revisit if:** before the test runs only. Once a test run exists, this rule is fixed.
+- **Status:** DECIDED by Ryan on 2026-12-05 and merged with admin rights for the deadline,
+  before any real P2 run, without Skylar's review; she can amend it in a follow-up entry.
+  D25 and D26 are set to DECIDED after the dev runs, before the test runs.
+
+## D30 - DECIDED (Ryan, 2026-12-05): P2 base prompt v2, reshaping counts as transform
+Set before any real P2 run. `src/medrag_p2/prompts/base_v2.txt` is `base_v1` plus one sentence
+under `transform`: reshaping counts as transform when the values themselves are unchanged (one
+row per admission or per distinct value, or one value per person). `configs/p2.yaml` now uses
+`base_v2`; `base_v1` never ran and stays as it was.
+- **Why:** the reference mapping labels reshaped columns `transform` (D24 convention: direct only
+  if copied unchanged; P2-023-026, 028, 039 and 040 reshape). `base_v1` defined direct as
+  "copied unchanged" without saying that reshaping is a transform, so agents would likely call
+  those columns direct and lose `mapping_type_accuracy` for a wording gap, not a mapping error
+  (PR #40 review). The sentence states the convention the reference already uses; no gold row
+  changes.
+- **Ownership:** prompts are Skylar's area (`src/medrag_p2/CLAUDE.md`). Ryan made this change
+  for the deadline, with the P2 final runs (task 18), which Ryan runs instead of Nikhil.
+- **Revisit if:** never after the first real run; a later change is a `base_v3` (no edit to a
+  version a run has used).
