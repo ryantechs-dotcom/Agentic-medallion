@@ -833,7 +833,7 @@ follows the merge (as for #2, D17).
   `docs/contracts.md` section 8 are marked accordingly.
   `src/medrag_p3/` keeps only the Bronze profiler (task 7), which is not P3-specific.
 
-## D-next - PROPOSED (Ryan, 2026-12-03): P2 primary metric and win rule
+## D29 - DECIDED (Ryan, 2026-12-05): P2 primary metric and win rule
 Set before any real P2 run (none exists yet; `04_results/p2/` is empty), as the
 research-integrity rule asks. Answers the PR #36 peer-review comment that P2 lists ten metrics
 and marks none primary (task 29).
@@ -870,6 +870,6 @@ and marks none primary (task 29).
   overlap" is a weak bar, and the report says so. Cleaning-rule correctness is not scored
   (D25).
 - **Revisit if:** before the test runs only. Once a test run exists, this rule is fixed.
-- **Status:** becomes DECIDED when Skylar approves this PR; the number and status are set at
-  merge (D17). It depends on D25 and D26 (still PROPOSED), which task 18 sets to DECIDED
-  before the test runs.
+- **Status:** DECIDED by Ryan on 2026-12-05 and merged with admin rights for the deadline,
+  before any real P2 run, without Skylar's review; she can amend it in a follow-up entry.
+  D25 and D26 are set to DECIDED after the dev runs, before the test runs.
