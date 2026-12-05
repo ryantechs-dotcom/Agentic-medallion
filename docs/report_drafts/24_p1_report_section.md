@@ -126,9 +126,10 @@ Findings:
   0.199, C3 0.156, C4 0.064. For documentation work, "the docs don't say" is the safer failure.
 - **Citations:** no condition ever cited a passage it was not given. Citing the gold section
   is only a weak proxy for faithfulness.
-- **Citation support (Gemini, blind, 80 answers from repeat 1):** C3 31 of 36 fully supported
-  (0.861), C4 30 of 44 (0.682), none unsupported. C4 often adds the meaning of a value its SQL
-  result shows without citing the codebook, so it is more accurate but less traceable.
+- **Citation support (Gemini, recorded as Gemini 4 Hydrogen; blind, 80 answers from repeat 1):** C3
+  31 of 36 fully supported (0.861), C4 30 of 44 (0.682), none unsupported. C4 often adds the
+  meaning of a value its SQL result shows without citing the codebook, so it is more accurate but
+  less traceable.
 - **New failure mode with data (dev):** an answer can follow misleading data. For example, a
   storage artifact (zeros stored as about 5.4e-79) made an equality check match no rows and
   the answer said there were none.

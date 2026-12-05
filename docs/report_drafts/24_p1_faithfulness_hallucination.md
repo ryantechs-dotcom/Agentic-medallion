@@ -123,9 +123,10 @@ A second checker rated whether the cited passages back up each answer.
   checker did not see the condition, the gold answer, the judge's verdict or whether the
   citation hit the gold section. Those were in a separate key file, and the items were shuffled
   (seed 0).
-- **Checker:** Gemini, with the instructions in the appendix. It is a different model family
-  from the generator and the judge (both Claude), so its ratings are independent of them, but
-  they are still a model's ratings.
+- **Checker:** Gemini (recorded as Gemini 4 Hydrogen from memory; the check did not log a version),
+  with the instructions in the appendix. It is a different model family from the generator and the
+  judge (both Claude), so its ratings are independent of them, but they are still a model's
+  ratings.
 - **Scoring:** the ratings were refused unless they kept every item and left the question,
   answer and passages unchanged (they did).
 

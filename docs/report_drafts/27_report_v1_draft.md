@@ -41,19 +41,20 @@ ADSP 32018, NLP and Agentic AI, University of Chicago. December 2026.
 ## Abstract
 
 We ask whether retrieving documentation and checking its claims against the data can help build
-Bronze, Silver and Gold layers on top of a poorly documented system of record. We use the
-MIMIC-IV demo (100 patients), its OMOP conversion and NHANES 2017-2018: 105 tables, 1,335
-columns and a 1,270-record documentation corpus. In Problem 1, a model that retrieves
-documentation and runs read-only SQL checks (C4) answers 0.851 of the 47 answerable test
-questions correctly (mean of three repeats), against 0.702 for retrieval alone (C3), 0.766 when
-handed the right document whole (C2), and 0.645 closed book (C1). The gain is concentrated in
-questions where documentation and data disagree. None of C1, C3 and C4 hallucinated on the 8
-unanswerable test questions (C2 is not run on them), though that is too few to separate them;
-on the 12 unanswerable dev questions C3 hallucinated on 2 and C4 on 3, so the problem is not
-solved. In Problem 2, a single agent with all tools mapped MIMIC columns to OMOP better than a
-retriever-proposer-verifier pipeline (strict F1 0.710 against 0.667 on the test split, mean
-of three repeats; section 3.2) at less than half the model calls. A conflict classifier (Problem
-3) was scoped out (D28).
+Bronze, Silver and Gold layers on top of a poorly documented system of record. We use the MIMIC-IV
+demo (100 patients), its OMOP conversion and NHANES 2017-2018: 105 tables, 1,335 columns and a
+1,270-record documentation corpus. In Problem 1, a model that retrieves documentation and runs
+read-only SQL checks (C4) answers 0.851 of the 47 answerable test questions correctly (mean of
+three repeats), against 0.702 for retrieval alone (C3), 0.766 when handed the right document whole
+(C2), and 0.645 closed book (C1). The gain is concentrated in questions that need the data (0.231
+to 0.641 against C3), including conflict and multi-hop questions. C4 uses about 2.2x C3's input
+tokens, and a second-model check found fewer of its answers fully supported by their citations
+(0.682 against 0.861). None of C1, C3 and C4 hallucinated on the 8 unanswerable test questions (C2
+is not run on them), though that is too few to separate them; on the 12 unanswerable dev questions
+C3 hallucinated on 2 and C4 on 3, so the problem is not solved. In Problem 2, a single agent with
+all tools mapped MIMIC columns to OMOP better than a retriever-proposer-verifier pipeline (strict
+F1 0.710 against 0.667 on the test split, mean of three repeats; section 3.2) at less than half the
+model calls. A conflict classifier (Problem 3) was scoped out (section 3.3).
 
 
 ## 1. Introduction
@@ -73,11 +74,13 @@ the data deliberately disagree in places: the OMOP demo was built from MIMIC v1.
 MIMIC documentation describes v2.x.
 
 We study two comparisons. Problem 1 asks whether retrieval, and then data verification, improves
-answers to documentation questions. Problem 2 asks whether a multi-agent pipeline that verifies
-proposals against the data maps source columns to OMOP better than a single agent. A third
-comparison, conflict classification, was scoped out (section 3.3, D28). Section 2 describes the
-data, sections 3.1 and 3.2 the two comparisons, section 4 how the system would be run and
-monitored, sections 5 and 6 the source code and how we ran the project, and section 7 concludes.
+answers to documentation questions. Problem 2 asks whether splitting schema mapping into agents,
+with a separate verifier role, maps source columns to OMOP better than a single agent with the same
+tools. A third comparison, conflict classification, was scoped out (section 3.3, D28). Section 2
+describes the data, sections 3.1 and 3.2 the two comparisons, section 4 how the system would be run
+and monitored, sections 5 and 6 the source code and how we ran the project, and section 7
+concludes. "Dn" (D1, D2, ...) refers to entry n of our decision log (`docs/DECISIONS.md`), and
+"task n" to row n of the project tracker (section 6).
 
 
 <!-- Source: docs/report_drafts/26_eda_data_summary.md @ 00f13f1 -->
@@ -380,9 +383,10 @@ Findings:
   0.199, C3 0.156, C4 0.064. For documentation work, "the docs don't say" is the safer failure.
 - **Citations:** no condition ever cited a passage it was not given. Citing the gold section
   is only a weak proxy for faithfulness.
-- **Citation support (Gemini, blind, 80 answers from repeat 1):** C3 31 of 36 fully supported
-  (0.861), C4 30 of 44 (0.682), none unsupported. C4 often adds the meaning of a value its SQL
-  result shows without citing the codebook, so it is more accurate but less traceable.
+- **Citation support (Gemini, recorded as Gemini 4 Hydrogen; blind, 80 answers from repeat 1):** C3
+  31 of 36 fully supported (0.861), C4 30 of 44 (0.682), none unsupported. C4 often adds the
+  meaning of a value its SQL result shows without citing the codebook, so it is more accurate but
+  less traceable.
 - **New failure mode with data (dev):** an answer can follow misleading data. For example, a
   storage artifact (zeros stored as about 5.4e-79) made an equality check match no rows and
   the answer said there were none.
@@ -666,23 +670,23 @@ before the test runs (D25, D26); no setting changed after them.
 
 ### 3.3 Problem 3: conflict classification (scoped out)
 
-We planned a third comparison, a classifier that labels a conflict between documentation and
-data by type (a fine-tuned DistilBERT against a few-shot LLM), and cut it. It was optional in the
-project plan, and with Problem 2 still waiting on its ground-truth freeze, the remaining time
-went there. We also had too little to train on: the only labelled conflicts are the 23 Problem 1
-conflict questions, of which the 9 test questions must stay out of training.
+We planned a third comparison, a classifier that labels a conflict between documentation and data
+by type (a fine-tuned DistilBERT against a few-shot LLM), and cut it. It was optional in the
+project plan, and with Problem 2 still waiting on its ground-truth freeze, the remaining time went
+there. We also had too little to train on: the only labelled conflicts are the 23 Problem 1
+conflict questions, of which the 9 test questions must stay out of training. That leaves 14 dev
+examples across five conflict types, one type with a single example (D28).
 
-We kept the design and evidence. The 23 Problem 1 conflict questions use the conflict
-types (version mismatch, document versus data, inconsistent documents, data as loaded, data
-only), and the label format (`docs/contracts.md` section 8) keeps the entered / stored /
-reported origin as a field for routing each conflict to a reviewer. The Problem 1 result
-shows why conflicts matter: on conflict questions, checking the data raised accuracy from
-0.333 (RAG) to 0.704 (RAG with SQL checks; D27), the largest gain of any question type.
-Conflicts we found while profiling and mapping include renumbered lab item IDs between MIMIC
-releases, procedure codes the OMOP conversion drops, procedure dates taken from the wrong
-column, some diagnoses landing in two OMOP tables (D24), NHANES zeros stored as 5.4e-79
-(D10), and refusal codes that are not always 7 and 9 (EDA data summary,
-`docs/report_drafts/26_eda_data_summary.md`).
+We kept the design and evidence. The 23 Problem 1 conflict questions use the conflict types
+(version mismatch, document versus data, inconsistent documents, data as loaded, data only), and
+the label format (`docs/contracts.md` section 8) keeps the entered / stored / reported origin as a
+field for routing each conflict to a reviewer. The Problem 1 result shows why conflicts matter: on
+conflict questions, checking the data raised accuracy from 0.333 (RAG) to 0.704 (RAG with SQL
+checks; D27), the largest gain of any question type. Conflicts we found while profiling and mapping
+include renumbered lab item IDs between MIMIC releases, procedure codes the OMOP conversion drops,
+procedure dates taken from the admission's discharge time rather than `chartdate`, some diagnoses
+landing in two OMOP tables (D24), NHANES zeros stored as 5.4e-79 (D10), and refusal codes that are
+not always 7 and 9 (section 2).
 
 **Future work.** Generate labelled conflicts by controlled corruption (renamed, repurposed or
 mismatched fields), then compare a fine-tuned DistilBERT with a few-shot LLM on macro-F1, a
@@ -926,6 +930,12 @@ own place (`docs/contracts.md` section 1).
   (99-character lines) on every pull request.
 - `docs/`: the decision log (`DECISIONS.md`, cited as D1, D2, ...), the shared formats
   (`contracts.md`) and the data sources with their citations (`sources.md`).
+- `notebooks/`: the tabular and text EDA notebooks and the Colab setup.
+  `src/medrag_p2/decision_card.py` builds the human-review cards for `needs_human` specs
+  (section 3.2).
+
+**Reproducing.** The README sections "Running Problem 1", "Running Problem 2" and "Exploration
+(EDA)" give the commands for every run, results table and notebook.
 
 The data snapshot (`data/`) and the run folders (`results/`) are gitignored and shared on the
 team Drive. Every run folder holds its config, outputs and metrics, with the git commit and
@@ -951,13 +961,15 @@ folder or a decision entry.
   Ryan); kickoff, peer review and rehearsal (all).
 - **Tracker.** One table of tasks with owner, due date, rubric section, a "done when"
   criterion, status and the tasks each one waits on.
-- **Git.** One branch per tracker task, a pull request to `main` for every change, and a review
-  by the owner of any shared file it touches (`CLAUDE.md`, "Working together").
-- **Decision log.** Every methodological choice is a numbered entry in `docs/DECISIONS.md`,
-  marked PROPOSED until its owner accepts it.
-- **Research integrity.** Evaluation sets and reference mappings are built before the system
-  they score, gold answers are never edited to match outputs, test splits are used only for
-  final runs, and report numbers come only from run folders (`CLAUDE.md`).
+- **Git.** One branch per tracker task, a pull request to `main` for every change, and a review by
+  the owner of any shared file it touches (the contributor guide, `CLAUDE.md`, "Working together").
+- **Decision log.** Every methodological choice is a numbered entry in `docs/DECISIONS.md`, marked
+  PROPOSED until its owner accepts it. Some entries were merged before their owner's review so work
+  could continue, with the review following: D26 has since been DECIDED, and D27 (the Problem 1
+  test results) is still PROPOSED pending its owner's review.
+- **Research integrity.** Evaluation sets and reference mappings are built before the system they
+  score, gold answers are never edited to match outputs, test splits are used only for final runs,
+  and report numbers come only from run folders (contributor guide).
 
 **Timeline.** Planned dates are the tracker's due dates, or the Problem 1 plan's milestones
 (`docs/PROBLEM1_PLAN.md`) where the tracker has no task; actual dates come from the repository
@@ -1030,6 +1042,8 @@ conversion is one team's choices, not universal truth.
   plan C4's SQL checks and run the P2 agents (D20, D23, D25). Models overview, Claude Platform
   documentation.
   https://platform.claude.com/docs/en/about-claude/models/overview (accessed 2026-12-01)
+- Google. Gemini 4 Hydrogen (version recorded from memory; the citation-support check did not
+  log it), used as the blind citation-support checker in Problem 1 (section 3.1).
 - Xiao, S., Liu, Z., Zhang, P., Muennighoff, N., Lian, D., & Nie, J.-Y. (2023). C-Pack: Packed
   resources for general Chinese embeddings. arXiv:2309.07597.
   https://arxiv.org/abs/2309.07597 (the paper for the BAAI bge models; we use
