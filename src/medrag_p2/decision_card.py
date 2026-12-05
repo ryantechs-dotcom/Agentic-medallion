@@ -63,13 +63,20 @@ def needs_human_specs(row: dict) -> list[dict]:
 
 def build_card(row: dict, spec_id: str) -> dict:
     """Collect what a reviewer needs for one needs_human spec of a multi-agent run_output row:
-    the final spec, the proposer's first spec for the same column, and every verdict on it."""
+    the final spec, the proposer's first spec for it, and every verdict on it. A column can
+    have several specs (`stoptime`, `stoptime#2`), so the first spec and the verdicts are
+    matched on source column and target field, not on the column alone; a spec revised to
+    another target falls back to the first spec of its column."""
     spec = next((s for s in needs_human_specs(row) if s["spec_id"] == spec_id), None)
     if spec is None:
         raise ValueError(f"no needs_human spec {spec_id!r} in this row")
-    column = spec["source_column"]
-    first = next((s for s in row.get("initial_specs", []) if s["source_column"] == column), None)
-    history = [v for v in row.get("verdicts", []) if v["spec"]["source_column"] == column]
+    column, target = spec["source_column"], spec["target_field"]
+    same_column = [s for s in row.get("initial_specs", []) if s["source_column"] == column]
+    first = (next((s for s in same_column if s["target_field"] == target), None)
+             or (same_column[0] if same_column else None))
+    targets = {target, first["target_field"] if first else target}
+    history = [v for v in row.get("verdicts", [])
+               if v["spec"]["source_column"] == column and v["spec"]["target_field"] in targets]
     return {"spec_id": spec_id, "qid": row.get("qid"), "mock": bool(row.get("mock")),
             "spec": spec, "first_proposal": first, "verdicts": history}
 

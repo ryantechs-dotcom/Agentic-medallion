@@ -426,3 +426,44 @@ def test_expression_rule_can_be_approved_and_logged():
                          git={"git_commit": "x", "git_dirty": False})
     assert decision["status"] == "verified" and decision["applied"]["kind"] == "expression"
     assert decision["applied"]["n_changed"] == 1
+
+
+def two_specs_one_column_row():
+    """`stoptime` and `stoptime#2`: two specs on one source column, as in the real runs."""
+    def spec(sid, target, rule):
+        return {"spec_id": sid, "source_schema": "s", "source_table": "t",
+                "source_column": "stoptime", "target_table": "drug_exposure",
+                "target_field": target, "mapping_type": "transform", "target_type": None,
+                "transform_rule": rule, "evidence": [], "confidence": 0.7,
+                "status": "needs_human", "agent": "multi:proposer"}
+
+    def verdict(sid, target, reason):
+        return {"round": 1, "spec_id": sid, "status": "needs_human", "reason": reason,
+                "spec": {"source_column": "stoptime", "target_table": "drug_exposure",
+                         "target_field": target, "mapping_type": "transform"}}
+    return {"qid": "s.t", "specs": [spec("t.stoptime", "end_date", "CAST(stoptime AS DATE)"),
+                                    spec("t.stoptime#2", "end_datetime", "stoptime")],
+            "initial_specs": [dict(spec("t.stoptime", "end_date", "CAST(stoptime AS DATE)"),
+                                   status="proposed"),
+                              dict(spec("t.stoptime#2", "end_datetime", "stoptime"),
+                                   status="proposed")],
+            "verdicts": [verdict("t.stoptime", "end_date", "about the date"),
+                         verdict("t.stoptime#2", "end_datetime", "about the datetime")]}
+
+
+def test_card_for_the_second_spec_of_a_column_shows_its_own_history():
+    card = dc.build_card(two_specs_one_column_row(), "t.stoptime#2")
+    assert card["first_proposal"]["target_field"] == "end_datetime"
+    assert [v["reason"] for v in card["verdicts"]] == ["about the datetime"]
+    other = dc.build_card(two_specs_one_column_row(), "t.stoptime")
+    assert [v["reason"] for v in other["verdicts"]] == ["about the date"]
+
+
+def test_card_for_a_spec_revised_to_another_target_keeps_the_column_history():
+    row = two_specs_one_column_row()
+    row["specs"] = [dict(row["specs"][1], spec_id="t.stoptime", target_field="end_moved")]
+    row["initial_specs"] = row["initial_specs"][:1]
+    row["verdicts"] = row["verdicts"][:1]
+    card = dc.build_card(row, "t.stoptime")
+    assert card["first_proposal"]["target_field"] == "end_date"
+    assert [v["reason"] for v in card["verdicts"]] == ["about the date"]
