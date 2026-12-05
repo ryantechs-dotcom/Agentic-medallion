@@ -14,7 +14,7 @@ p2:
   max_tool_result_chars: 6000   # each tool result is cut to this many characters in the prompt
   top_k: 3                      # top-k accuracy: primary target among the k most confident specs
   prompts:                      # src/medrag_p2/prompts/<name>.txt; base is shared by every role
-    base: base_v1
+    base: base_v2
     single: single_v1
     retriever: retriever_v1
     proposer: proposer_v1
