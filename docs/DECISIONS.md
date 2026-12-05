@@ -702,7 +702,7 @@ starting with "Refused" or "Don't know" counted. Two other labels looked like no
   above. Real P2 runs read only this file (`configs/p2.yaml`). Any later change is a new
   version with its reason here.
 
-## D25 - PROPOSED (Skylar, 2026-11-24): P2 agent design for #14 and #15
+## D25 - DECIDED (Skylar, 2026-11-24; Ryan, 2026-12-05): P2 agent design for #14 and #15
 - **One step loop for both architectures** (`medrag_p2.agents.run_agent`) over the P1 backend
   (`claude_cli`, `claude-opus-5-5`, effort `high`). The backend makes one stateless call with no
   tools, so each call returns one JSON step (call a tool, or finish) and the next call gets the
@@ -729,8 +729,14 @@ starting with "Refused" or "Don't know" counted. Two other labels looked like no
   needs `--confirm-test`. Fake runs (`--backend fake`) exercise the pipeline without a model.
 - **Revisit if:** one dev run shows a table takes too long on the seat (then effort `medium`
   for both, or fewer steps), or the verifier rejects nearly everything (prompt, on dev only).
+- **Decided (Ryan, 2026-12-05), after the dev runs, for the deadline; Skylar can amend:**
+  `results/2026-12-05_p2_single_dev_r1` and `_multi_dev_r1` (commit 8724e0d, clean tree) ran
+  without backend errors. Wall time was 381 s (single) and 518 s (multi) for the two dev tables,
+  so effort and steps stay as they are. The verifier flagged 2 of 25 right first-round specs
+  (false-alarm rate 0.08) and sent 6 specs to `needs_human`, so it does not reject nearly
+  everything. No setting changes before the test runs.
 
-## D26 - PROPOSED (Ryan, 2026-11-27): P2 step budgets end in a forced finish; stop/resume for P2 runs
+## D26 - DECIDED (Ryan, 2026-12-05): P2 step budgets end in a forced finish; stop/resume for P2 runs
 Amends D25 (Skylar's agent design) before any real P2 run. Code in `src/medrag_p2/agents.py`
 and `run.py`. Merged without Skylar's review to unblock #18; her review follows the
 merge (as for #2, D17).
@@ -758,6 +764,9 @@ merge (as for #2, D17).
   changed settings or a moved HEAD).
 - **Revisit if:** dev runs show many warnings (then raise the budget or lower effort, on dev
   only, per D25).
+- **Decided (Ryan, 2026-12-05), after the dev runs:** neither dev run had a table with a
+  warning or an error (`tables_with_warning` and `tables_with_error` empty), so the budgets
+  stay as they are for the test runs.
 
 ## D27 - PROPOSED (Ryan, 2026-11-27): P1 final test results (#17)
 Merged without Nikhil's review (#17 owner) to unblock #23 and #24; Nikhil's review
