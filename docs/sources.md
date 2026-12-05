@@ -50,8 +50,8 @@ team Drive (see `docs/DECISIONS.md`). The data stays out of git regardless.
   plan C4's SQL checks and run the P2 agents (D20, D23, D25). Models overview, Claude Platform
   documentation.
   https://platform.claude.com/docs/en/about-claude/models/overview (accessed 2026-12-01)
-- Google. Gemini 4 Hydrogen (version recorded from memory; the citation-support check did not
-  log it), used as the blind citation-support checker in Problem 1 (section 3.1).
+- Google. Gemini 4 Hydrogen (version confirmed by the team), used as the blind citation-support
+  checker in Problem 1 (section 3.1).
 - Xiao, S., Liu, Z., Zhang, P., Muennighoff, N., Lian, D., & Nie, J.-Y. (2023). C-Pack: Packed
   resources for general Chinese embeddings. arXiv:2309.07597.
   https://arxiv.org/abs/2309.07597 (the paper for the BAAI bge models; we use

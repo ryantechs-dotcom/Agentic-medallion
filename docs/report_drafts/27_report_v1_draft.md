@@ -392,10 +392,9 @@ Findings:
   0.199, C3 0.156, C4 0.064. For documentation work, "the docs don't say" is the safer failure.
 - **Citations:** no condition ever cited a passage it was not given. Citing the gold section
   is only a weak proxy for faithfulness.
-- **Citation support (Gemini, recorded as Gemini 4 Hydrogen; blind, 80 answers from repeat 1):** C3
-  31 of 36 fully supported (0.861), C4 30 of 44 (0.682), none unsupported. C4 often adds the
-  meaning of a value its SQL result shows without citing the codebook, so it is more accurate but
-  less traceable.
+- **Citation support (Gemini 4 Hydrogen, blind, 80 answers from repeat 1):** C3 31 of 36 fully
+  supported (0.861), C4 30 of 44 (0.682), none unsupported. C4 often adds the meaning of a value
+  its SQL result shows without citing the codebook, so it is more accurate but less traceable.
 - **New failure mode with data (dev):** an answer can follow misleading data. For example, a
   storage artifact (zeros stored as about 5.4e-79) made an equality check match no rows and
   the answer said there were none.
@@ -947,10 +946,11 @@ own place (`docs/contracts.md` section 1).
 (EDA)" give the commands for every run, results table and notebook.
 
 The data snapshot (`data/`) and the run folders (`results/`) are gitignored and shared on the team
-Drive. Graders can open the run folders in its `04_results/` folder, one subfolder per problem
-(<https://drive.google.com/drive/folders/1egxC-GFYgNDuWBEk0S_UsKNvC_SaG8rm>). Every run folder
-holds its config, outputs and metrics, with the git commit and prompt hashes (`docs/contracts.md`
-section 9), so the numbers in this report trace to a run folder or a decision entry.
+Drive. Graders can open the run folders, with a UChicago account, in its `04_results/` folder, one
+subfolder per problem (<https://drive.google.com/drive/folders/1egxC-GFYgNDuWBEk0S_UsKNvC_SaG8rm>).
+Every run folder holds its config, outputs and metrics, with the git commit and prompt hashes
+(`docs/contracts.md` section 9), so the numbers in this report trace to a run folder or a decision
+entry.
 
 - **Repository:** https://github.com/ryantechs-dotcom/Agentic-medallion (public). The submitted
   version is the tag `submission` on `main`.
@@ -1071,8 +1071,8 @@ classification (section 3.3).
   plan C4's SQL checks and run the P2 agents (D20, D23, D25). Models overview, Claude Platform
   documentation.
   https://platform.claude.com/docs/en/about-claude/models/overview (accessed 2026-12-01)
-- Google. Gemini 4 Hydrogen (version recorded from memory; the citation-support check did not
-  log it), used as the blind citation-support checker in Problem 1 (section 3.1).
+- Google. Gemini 4 Hydrogen (version confirmed by the team), used as the blind citation-support
+  checker in Problem 1 (section 3.1).
 - Xiao, S., Liu, Z., Zhang, P., Muennighoff, N., Lian, D., & Nie, J.-Y. (2023). C-Pack: Packed
   resources for general Chinese embeddings. arXiv:2309.07597.
   https://arxiv.org/abs/2309.07597 (the paper for the BAAI bge models; we use
