@@ -839,17 +839,22 @@ research-integrity rule asks. Answers the PR #36 peer-review comment that P2 lis
 and marks none primary (task 29).
 - **Primary metric:** pair-level strict `f1` (`metrics.json` `overall`) on the test split, as
   mean (min-max) over the repeats (`scripts/p2_results_table.py`).
-- **Win rule:** the multi-agent pipeline beats the single agent if its mean strict F1 is
-  higher and the two repeat ranges don't overlap. Otherwise we report "no clear difference".
-  The same rule applies if only 2 repeats run (task 18's fallback).
+- **Win rule:** the architecture with the higher mean strict F1 wins if the two repeat
+  ranges don't overlap, whichever architecture that is. Otherwise we report "no clear
+  difference". The same rule applies if only 2 repeats run (task 18's fallback).
+- **A repeat with no F1:** if a repeat makes no specs, `f1` is None and
+  `scripts/p2_results_table.py` leaves it out of the mean. For the win rule it counts as
+  F1 = 0: making no specs is an outcome of the architecture, like a forced finish (D26).
+  Only a backend failure (D26 `error`) is re-run.
 - **Secondary, reported but never used to pick the winner:** `f1_lenient`, precision and
   recall (strict and lenient), top-1 and top-3 accuracy, `mapping_type_accuracy`,
   `evidence_valid_share`, the verifier catch and false-alarm rates (multi only) and cost
   (model calls, tool calls, tokens, latency, `cost_usd_estimate`). The comparison is made at
   the reported cost, since step budgets are not equalised (D25).
 - **Why strict:** lenient recall lets an acceptable alternative stand in for a missed primary
-  on 6 mapped columns (D24), so it can credit a mapping the reference doesn't choose. Strict
-  scores only the reference pairs. This matches the headline named in the PR #40 review.
+  on 6 mapped columns, plus the 6 `not_mapped` columns with alternatives (D24), so it can
+  credit a mapping the reference doesn't choose. Strict scores only the reference pairs. This
+  matches the headline named in the PR #40 review.
 - **Limits:** the test split has 35 columns and 45 reference pairs (D24), and the repeats
   measure run-to-run noise, not the uncertainty from sampling so few columns. So "no
   overlap" is a weak bar, and the report says so. Cleaning-rule correctness is not scored
