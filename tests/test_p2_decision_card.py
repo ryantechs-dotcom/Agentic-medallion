@@ -80,7 +80,9 @@ def test_card_impact_block_lists_the_default_rule_effect():
     block = text.split("Impact if the default is approved:\n", 1)[1].split("\n\n", 1)[0]
     assert block.splitlines() == ["  Rule applied to 100 rows (0 unmapped, 0 null source):",
                                   "         M x 57   -> 8532",
-                                  "         F x 43   -> 8507"]
+                                  "         F x 43   -> 8507",
+                                  "  (This is what the rule changes. It does not test the "
+                                  "verifier's concern above.)"]
 
 
 def test_card_impact_block_says_when_the_default_cannot_run():
