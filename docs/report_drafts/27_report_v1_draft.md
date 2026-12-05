@@ -587,17 +587,27 @@ F1 = 0. Every other metric, `f1_lenient` and cost included, is reported next to 
 not pick the winner. Strict is the headline because lenient recall can credit an acceptable
 alternative in place of a missed primary target (D24).
 
-#### Human in the loop: decision cards (task 19, PR #33)
+#### Human in the loop: decision cards (task 19, PRs #33 and #49)
 
 Specs that end as `needs_human` become decision cards. A card shows the question, the
 proposer's first and final spec, the verifier's verdicts, the documentation and data evidence,
-the impact of the default rule on the Bronze column, and the options. Approving applies a plain
-value-mapping rule through the read-only connection, writes a Silver preview CSV and logs
-the decision; rejecting leaves the column unmapped. A rule that cannot run is refused rather
-than approved. The demo (`src/medrag_p2/decision_card.py`, PR #33) runs on a labelled
-mock (`patients.gender`, where the proposer swaps the gender concept ids and the verifier
-rejects the spec), not on a run result; cards for the test runs' `needs_human` specs were not
-built for this report.
+the impact of the default rule on the Bronze column, and the options. Approving applies the rule
+through the read-only connection, either a value mapping or a single SQL expression over the
+source table's own columns (checked against an allowlist), writes a preview of the changed rows
+and logs the decision; rejecting leaves the column unmapped. A rule that cannot run is refused
+rather than approved. A labelled mock (`patients.gender`) lets the flow be shown without a run.
+
+We ran the cards on the three multi-agent test runs. They left 26 `needs_human` specs in total,
+of which 4 carry a rule the tool can run; the rest carry prose or multi-table rules and must be
+edited down or rejected. On a real card, `prescriptions.stoptime` (run `2026-12-05_p2_multi_test_r1`),
+the verifier found that 755 of 18,154 prescriptions end before they start, which the proposed
+rule would have left in place. Most of those are small: 96% are off by less than a day (median
+1 hour), but 30 are off by a day or more, so the gap is not all noise. The reviewer approved an
+edited rule that sets the end time to the start time for those rows and for the 14 rows with no
+end (769 rows changed). The OMOP specification says to infer a missing end date from the start date and duration;
+setting the end to the start is the zero-duration case. The raw stop times stay in Bronze and in the preview file, so the change is
+traceable, but the rule assumes the start time is the reliable one. The decision log and
+preview are on the Drive in `04_results/p2/2026-12-05_p2_decision_card/`.
 
 #### Design trade-offs
 
