@@ -832,3 +832,44 @@ follows the merge (as for #2, D17).
   07_report/28_deck_v3_draft (issue #31 item 3). `docs/PROJECT_CONTEXT.md` and
   `docs/contracts.md` section 8 are marked accordingly.
   `src/medrag_p3/` keeps only the Bronze profiler (task 7), which is not P3-specific.
+
+## D29 - DECIDED (Ryan, 2026-12-05): P2 primary metric and win rule
+Set before any real P2 run (none exists yet; `04_results/p2/` is empty), as the
+research-integrity rule asks. Answers the PR #36 peer-review comment that P2 lists ten metrics
+and marks none primary (task 29).
+- **Primary metric:** pair-level strict `f1` (`metrics.json` `overall`) on the test split, as
+  mean (min-max) over the repeats (`scripts/p2_results_table.py`).
+- **Repeats:** three per architecture, or two if time runs short (task 18's fallback). This
+  amends "At least 3 runs per condition" in `src/medrag_p2/CLAUDE.md`; Skylar, who owns that
+  file, updates it.
+- **Win rule:** the architecture with the higher mean strict F1 wins if the two repeat
+  ranges (min-max) don't overlap, whichever architecture that is. Ranges that touch (one's
+  min equals the other's max) count as overlapping. Otherwise we report "no clear
+  difference". The same rule applies with 2 repeats (task 18's fallback). If the two
+  architectures end with different repeat counts, the rule is applied as is and both counts
+  are reported.
+- **A repeat with no F1:** if a repeat makes no specs, `f1` is None and
+  `scripts/p2_results_table.py` leaves it out of the mean (`table.md` then shows `n=k`). For
+  the win rule it counts as F1 = 0: making no specs is an outcome of the architecture, like a
+  forced finish (D26). Only a backend failure (D26 `error`) is re-run. The verdict is
+  therefore computed from `summary.json` `overall.f1.values` with None as 0, not from the
+  table's mean.
+- **Secondary, reported but never used to pick the winner:** `f1_lenient`, precision and
+  recall (strict and lenient), top-1 and top-3 accuracy, `mapping_type_accuracy`,
+  `evidence_valid_share`, the verifier catch and false-alarm rates (multi only) and cost
+  (model calls, tool calls, tokens, latency, `cost_usd_estimate`). The comparison is made at
+  the reported cost, since step budgets are not equalised (D25).
+- **Why strict:** on the test split, lenient recall lets an acceptable alternative stand in
+  for a missed primary on 4 mapped columns (`diagnoses_icd.icd_code`,
+  `procedures_icd.icd_code`, `prescriptions.ndc`, `prescriptions.drug`), plus 4 `not_mapped`
+  columns with alternatives (D24's 6 + 6 count both splits). So it can credit a mapping the
+  reference doesn't choose. Strict scores only the reference pairs. This matches the headline
+  named in the PR #40 review.
+- **Limits:** the test split has 35 columns and 45 reference pairs (D24), and the repeats
+  measure run-to-run noise, not the uncertainty from sampling so few columns. So "no
+  overlap" is a weak bar, and the report says so. Cleaning-rule correctness is not scored
+  (D25).
+- **Revisit if:** before the test runs only. Once a test run exists, this rule is fixed.
+- **Status:** DECIDED by Ryan on 2026-12-05 and merged with admin rights for the deadline,
+  before any real P2 run, without Skylar's review; she can amend it in a follow-up entry.
+  D25 and D26 are set to DECIDED after the dev runs, before the test runs.
