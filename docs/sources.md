@@ -40,6 +40,7 @@ team Drive (see `docs/DECISIONS.md`). The data stays out of git regardless.
   each project page asks for)
 - Centers for Disease Control and Prevention (CDC), National Center for Health Statistics.
   National Health and Nutrition Examination Survey Data, 2017-2018. Hyattsville, MD.
+  https://wwwn.cdc.gov/nchs/nhanes/continuousnhanes/default.aspx?BeginYear=2017
 - MIT-LCP. MIMIC website and documentation. https://github.com/MIT-LCP/mimic-website
 - OHDSI. MIMIC-IV to OMOP ETL. https://github.com/OHDSI/MIMIC
 - OHDSI. OMOP Common Data Model v5.3. https://github.com/OHDSI/CommonDataModel
@@ -49,6 +50,8 @@ team Drive (see `docs/DECISIONS.md`). The data stays out of git regardless.
   plan C4's SQL checks and run the P2 agents (D20, D23, D25). Models overview, Claude Platform
   documentation.
   https://platform.claude.com/docs/en/about-claude/models/overview (accessed 2026-12-01)
+- Google. Gemini 4 Hydrogen (version recorded from memory; the citation-support check did not
+  log it), used as the blind citation-support checker in Problem 1 (section 3.1).
 - Xiao, S., Liu, Z., Zhang, P., Muennighoff, N., Lian, D., & Nie, J.-Y. (2023). C-Pack: Packed
   resources for general Chinese embeddings. arXiv:2309.07597.
   https://arxiv.org/abs/2309.07597 (the paper for the BAAI bge models; we use
@@ -68,3 +71,18 @@ team Drive (see `docs/DECISIONS.md`). The data stays out of git regardless.
   Condorcet and individual rank learning methods. In Proceedings of the 32nd International ACM
   SIGIR Conference on Research and Development in Information Retrieval (pp. 758-759). ACM.
   https://doi.org/10.1145/1571941.1572114
+- Lewis, P., Perez, E., Piktus, A., Petroni, F., Karpukhin, V., Goyal, N., Küttler, H., Lewis, M.,
+  Yih, W., Rocktäschel, T., Riedel, S., & Kiela, D. (2020). Retrieval-augmented generation for
+  knowledge-intensive NLP tasks. In Advances in Neural Information Processing Systems 33 (NeurIPS
+  2020). https://arxiv.org/abs/2005.11401
+- Zheng, L., Chiang, W.-L., Sheng, Y., Zhuang, S., Wu, Z., Zhuang, Y., Lin, Z., Li, Z., Li, D.,
+  Xing, E. P., Zhang, H., Gonzalez, J. E., & Stoica, I. (2023). Judging LLM-as-a-judge with
+  MT-Bench and Chatbot Arena. In NeurIPS 2023 Datasets and Benchmarks Track.
+  https://arxiv.org/abs/2306.05685
+- Narayan, A., Chami, I., Orr, L., & Ré, C. (2022). Can foundation models wrangle your data?
+  Proceedings of the VLDB Endowment, 16(4), 738-746. https://doi.org/10.14778/3574245.3574258
+- Sanh, V., Debut, L., Chaumond, J., & Wolf, T. (2019). DistilBERT, a distilled version of BERT:
+  smaller, faster, cheaper and lighter. 5th Workshop on Energy Efficient Machine Learning and
+  Cognitive Computing, NeurIPS 2019. https://arxiv.org/abs/1910.01108
+- Cohen, J. (1960). A coefficient of agreement for nominal scales. Educational and Psychological
+  Measurement, 20(1), 37-46. https://doi.org/10.1177/001316446002000104

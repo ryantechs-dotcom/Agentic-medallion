@@ -82,6 +82,15 @@ and monitored, sections 5 and 6 the source code and how we ran the project, and 
 concludes. "Dn" (D1, D2, ...) refers to entry n of our decision log (`docs/DECISIONS.md`), and
 "task n" to row n of the project tracker (section 6).
 
+**Related work.** Retrieval-augmented generation conditions a language model on retrieved passages
+(Lewis et al., 2020). Our retriever fuses BM25 (Robertson & Zaragoza, 2009) and dense rankings
+(Xiao et al., 2023) with reciprocal rank fusion (Cormack et al., 2009). Using a strong model to
+judge answers can reach agreement with humans close to the level humans reach with each other
+(Zheng et al., 2023); we check our judge against human labels with Cohen's kappa (Cohen, 1960).
+Foundation models have also been applied to data-wrangling tasks, including schema matching
+(Narayan et al., 2022). The planned Problem 3 classifier would have used DistilBERT (Sanh et al.,
+2019).
+
 
 <!-- Source: docs/report_drafts/26_eda_data_summary.md @ 00f13f1 -->
 
@@ -937,10 +946,11 @@ own place (`docs/contracts.md` section 1).
 **Reproducing.** The README sections "Running Problem 1", "Running Problem 2" and "Exploration
 (EDA)" give the commands for every run, results table and notebook.
 
-The data snapshot (`data/`) and the run folders (`results/`) are gitignored and shared on the
-team Drive. Every run folder holds its config, outputs and metrics, with the git commit and
-prompt hashes (`docs/contracts.md` section 9), so the numbers in this report trace to a run
-folder or a decision entry.
+The data snapshot (`data/`) and the run folders (`results/`) are gitignored and shared on the team
+Drive. Graders can open the run folders in its `04_results/` folder, one subfolder per problem
+(<https://drive.google.com/drive/folders/1egxC-GFYgNDuWBEk0S_UsKNvC_SaG8rm>). Every run folder
+holds its config, outputs and metrics, with the git commit and prompt hashes (`docs/contracts.md`
+section 9), so the numbers in this report trace to a run folder or a decision entry.
 
 - **Repository:** https://github.com/ryantechs-dotcom/Agentic-medallion (public). The submitted
   version is the tag `submission` on `main`.
@@ -993,6 +1003,11 @@ who did the work.
 
 ## 7. Conclusion
 
+**Answer.** Partly. Checking documentation against the data helped answer documentation questions
+(Problem 1: 0.851 with SQL checks against 0.702 for retrieval alone). Splitting schema mapping into
+a separate verifier agent did not beat one agent with the same tools (Problem 2: strict F1 0.667
+against 0.710).
+
 In Problem 1, retrieval helped but did not by itself beat reading the right document: RAG
 answered 0.702 of answerable test questions correctly, closed book 0.645, and long context 0.766.
 Adding read-only SQL checks gave the best result, 0.851, with the largest gains on conflict,
@@ -1007,10 +1022,16 @@ on strict F1 (0.710 against 0.667, D29) at less than half the model calls; its v
 0.248 of the proposer's wrong specs but also flagged 0.132 of the right ones. We scoped out
 conflict classification (D28) and note it as future work.
 
-**Limitations.** The test set has 55 questions, 8 of them unanswerable. One model generates the
-answers, judges them and plans the data checks, and the judge was validated on 30 items by one
-annotator. The demo data covers 100 patients, so distribution checks are weak. The OMOP
-conversion is one team's choices, not universal truth.
+**Limitations.** The test sets are small: 55 questions in Problem 1 (8 unanswerable) and 35 columns
+in Problem 2. The repeats measure run-to-run noise only, and we run no significance test. One model
+generates the answers, judges them and plans the data checks. The judge was validated on 30 items
+by one annotator, and the citation-support checker was not validated against human labels. The demo
+data covers 100 patients, so distribution checks are weak. The OMOP conversion is one team's
+choices, not universal truth.
+
+**Future work.** An agent loop for C4 that retries failed or empty SQL checks (D23); a direct API
+backend, so runs don't depend on one seat and Claude Code's harness (D20); and conflict
+classification (section 3.3).
 
 
 ## References
@@ -1033,6 +1054,7 @@ conversion is one team's choices, not universal truth.
   each project page asks for)
 - Centers for Disease Control and Prevention (CDC), National Center for Health Statistics.
   National Health and Nutrition Examination Survey Data, 2017-2018. Hyattsville, MD.
+  https://wwwn.cdc.gov/nchs/nhanes/continuousnhanes/default.aspx?BeginYear=2017
 - MIT-LCP. MIMIC website and documentation. https://github.com/MIT-LCP/mimic-website
 - OHDSI. MIMIC-IV to OMOP ETL. https://github.com/OHDSI/MIMIC
 - OHDSI. OMOP Common Data Model v5.3. https://github.com/OHDSI/CommonDataModel
@@ -1063,3 +1085,18 @@ conversion is one team's choices, not universal truth.
   Condorcet and individual rank learning methods. In Proceedings of the 32nd International ACM
   SIGIR Conference on Research and Development in Information Retrieval (pp. 758-759). ACM.
   https://doi.org/10.1145/1571941.1572114
+- Lewis, P., Perez, E., Piktus, A., Petroni, F., Karpukhin, V., Goyal, N., Küttler, H., Lewis, M.,
+  Yih, W., Rocktäschel, T., Riedel, S., & Kiela, D. (2020). Retrieval-augmented generation for
+  knowledge-intensive NLP tasks. In Advances in Neural Information Processing Systems 33 (NeurIPS
+  2020). https://arxiv.org/abs/2005.11401
+- Zheng, L., Chiang, W.-L., Sheng, Y., Zhuang, S., Wu, Z., Zhuang, Y., Lin, Z., Li, Z., Li, D.,
+  Xing, E. P., Zhang, H., Gonzalez, J. E., & Stoica, I. (2023). Judging LLM-as-a-judge with
+  MT-Bench and Chatbot Arena. In NeurIPS 2023 Datasets and Benchmarks Track.
+  https://arxiv.org/abs/2306.05685
+- Narayan, A., Chami, I., Orr, L., & Ré, C. (2022). Can foundation models wrangle your data?
+  Proceedings of the VLDB Endowment, 16(4), 738-746. https://doi.org/10.14778/3574245.3574258
+- Sanh, V., Debut, L., Chaumond, J., & Wolf, T. (2019). DistilBERT, a distilled version of BERT:
+  smaller, faster, cheaper and lighter. 5th Workshop on Energy Efficient Machine Learning and
+  Cognitive Computing, NeurIPS 2019. https://arxiv.org/abs/1910.01108
+- Cohen, J. (1960). A coefficient of agreement for nominal scales. Educational and Psychological
+  Measurement, 20(1), 37-46. https://doi.org/10.1177/001316446002000104
