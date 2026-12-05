@@ -992,7 +992,7 @@ entry.
   drafted code, tests, documentation and report text, which team members reviewed and merged
   through pull requests. It also drafted the Problem 2 reference-mapping rows (marked `author =
   Claude (draft)` and reviewed before the freeze, D16, D24) and seven notes on Problem 1 judge
-  labels whose verdicts were Ryan's (D22). In the experiments, Claude Opus 5.5 is the system under
+  labels whose verdicts were Ryan's (D22). A read-only Claude reviewer argued against those judge labels (D22), and Claude gave the first pass of the section-swap review comments on this report (task 29), which the reviewers confirmed, edited or dismissed. In the experiments, Claude Opus 5.5 is the system under
   test and the judge, and Gemini is the citation-support checker (section 3.1). Every reported
   number comes from a run folder, not from a model's summary.
 
