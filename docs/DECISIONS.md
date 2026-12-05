@@ -873,3 +873,19 @@ and marks none primary (task 29).
 - **Status:** DECIDED by Ryan on 2026-12-05 and merged with admin rights for the deadline,
   before any real P2 run, without Skylar's review; she can amend it in a follow-up entry.
   D25 and D26 are set to DECIDED after the dev runs, before the test runs.
+
+## D30 - DECIDED (Ryan, 2026-12-05): P2 base prompt v2, reshaping counts as transform
+Set before any real P2 run. `src/medrag_p2/prompts/base_v2.txt` is `base_v1` plus one sentence
+under `transform`: reshaping counts as transform when the values themselves are unchanged (one
+row per admission or per distinct value, or one value per person). `configs/p2.yaml` now uses
+`base_v2`; `base_v1` never ran and stays as it was.
+- **Why:** the reference mapping labels reshaped columns `transform` (D24 convention: direct only
+  if copied unchanged; P2-023-026, 028, 039 and 040 reshape). `base_v1` defined direct as
+  "copied unchanged" without saying that reshaping is a transform, so agents would likely call
+  those columns direct and lose `mapping_type_accuracy` for a wording gap, not a mapping error
+  (PR #40 review). The sentence states the convention the reference already uses; no gold row
+  changes.
+- **Ownership:** prompts are Skylar's area (`src/medrag_p2/CLAUDE.md`). Ryan made this change
+  for the deadline, with the P2 final runs (task 18), which Ryan runs instead of Nikhil.
+- **Revisit if:** never after the first real run; a later change is a `base_v3` (no edit to a
+  version a run has used).
