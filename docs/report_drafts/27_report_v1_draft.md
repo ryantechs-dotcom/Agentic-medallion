@@ -46,7 +46,7 @@ demo (100 patients), its OMOP conversion and NHANES 2017-2018: 105 tables, 1,335
 1,270-record documentation corpus. In Problem 1, a model that retrieves documentation and runs
 read-only SQL checks (C4) answers 0.851 of the 47 answerable test questions correctly (mean of
 three repeats), against 0.702 for retrieval alone (C3), 0.766 when handed the right document whole
-(C2), and 0.645 closed book (C1). The gain is concentrated in questions that need the data (0.231
+(C2), and 0.645 closed book (C1). Paired tests over the 47 questions separate C4 from C3 and C1 but not from C2 (section 3.1). The gain is concentrated in questions that need the data (0.231
 to 0.641 against C3), including conflict and multi-hop questions. C4 uses about 2.2x C3's input
 tokens, and a second-model check found fewer of its answers fully supported by their citations
 (0.682 against 0.861). None of C1, C3 and C4 hallucinated on the 8 unanswerable test questions (C2
@@ -110,7 +110,7 @@ frozen snapshot (v1); nothing in it was edited.
 | NHANES 2017-2018 (CDC) | cycle suffix `_J` | Survey data with per-file codebooks | 14 | 314 | 111,459 |
 | **Total** | | | **105** | **1,335** | **3,285,643** |
 
-*Table 1. Sources in the frozen snapshot.*
+*Table 1. Sources in the frozen snapshot. The v2.2 row's 32 tables include the demo patient-ID list.*
 
 Both MIMIC releases and the OMOP demo cover the same 100 patients. The largest table is ICU
 `chartevents` (668,862 rows in v2.2). The retrieval corpus built from the documentation holds
@@ -185,8 +185,7 @@ sections). The corpus holds 96,163 tokens and 6,546 unique words.
 **Record length varies by type.** NHANES variable and OMOP field records are short (median 74
 and 48 tokens), but NHANES narratives run up to 2,700 tokens, with 21.2% over 256 and 6.2%
 over 512. OMOP table records are similar (27.0% over 256). These are corpus records, not
-retrieval units: the retriever splits records over 300 tokens (`max_chunk_tokens`,
-`configs/base.yaml`), so the long tail becomes several chunks. Cryptic identifiers are 12.7% of
+retrieval units: the retriever splits records over 300 words (`max_chunk_tokens` in `configs/base.yaml`, which counts whitespace-separated words, D18, not the tokens counted here), so the long tail becomes several chunks and the 1,270 records give 1,325 chunks (D21). Cryptic identifiers are 12.7% of
 all tokens (NHANES 13.3%).
 
 **Most frequent phrases are templates, not content.** NHANES variable records are dominated by
@@ -204,7 +203,7 @@ and 155 LANGUAGE entities, which in code tables are probably numeric ranges and 
 list a refusal code. Of those 151, 83 use 7 (and 9 for "don't know"); the rest use 77, 777,
 7777 or 77777, so a fixed 7/9 rule would miss about 45% of them. This counts codes listed in the
 codebooks, whereas Table 3 counts codes that occur in the data (122 columns), so the two figures
-answer different questions. It supports reading each variable's own codebook entry in Problem 2.
+answer different questions. It supports reading each variable's own codebook entry when writing cleaning rules. Problem 2 maps MIMIC columns only and excludes NHANES, which has no reference mapping (D16), so this applies to Problem 1 questions and to any future NHANES mapping.
 
 **Embedding structure (bge-small-en-v1.5, the retriever's model).** In a UMAP projection (Figure 1)
 the three sources form three clearly separate clusters, so cross-source confusion in retrieval
@@ -224,8 +223,7 @@ by source (left) and, for NHANES only, by component (right). Source: Drive
 **Component-to-table similarity is a weak prior.** Cosine similarity between NHANES components and
 OMOP tables (Figure 2) spans only 0.63 to 0.75. The top pair is demographics with `person` (0.752),
 but `drug_exposure` scores 0.74 for the prescription, diabetes, medical-conditions and demographics
-files alike, so it is a generic match rather than evidence. For Problem 2 this is a weak prior on
-candidate mappings; the agent still has to check each proposed mapping against the data.
+files alike, so it is a generic match rather than evidence. As a prior for mapping NHANES to OMOP (not part of Problem 2, which excludes NHANES, D16) it is weak: a mapping agent would still have to check each proposed mapping against the data.
 
 ![Figure 2: cosine similarity between NHANES components and OMOP tables](figures/similarity_heatmap_component_omop.png)
 
@@ -237,14 +235,9 @@ folder as Figure 1.*
 from the DIQ175 series (0.50 to 0.55 for labels such as "Race" or "Family history" under one
 shared question stem, "Why do you think you are at risk for diabetes or prediabetes?"), with
 SMQ852U (label "Unit of measure") also near the bottom. For Problem 1 questions about meaning,
-a short label alone can mislead, so retrieval needs the question text and answer options. For
-Problem 2, a column's name and label may not reflect what respondents were asked.
+a short label alone can mislead, so retrieval needs the question text and answer options. The same caution would apply to a future NHANES column-mapping task.
 
-**The evaluation set.** The 132 questions have 112 answerable and 20 unanswerable items. Their
-gold documents cover 35 of the 53 corpus documents. 31 questions are marked guessable (a model
-might answer from training knowledge), so closed-book accuracy partly reflects what the model
-already knows. 22 questions need the data, because part of the gold answer is not in the
-documentation.
+**The evaluation set.** Section 3.1 gives the split and question types. The gold documents of the 132 questions cover 35 of the 53 corpus documents. A question is `guessable` if a model could answer it from training knowledge or naming conventions alone (31 of 132; for example that 7 means "refused"), so closed-book accuracy partly reflects what the model already knows. It is `needs_data` if part of the gold answer is not in the documentation (counts, concept ids, ETL choices; 22 of 132), so only the data can supply it.
 
 ### Consequences for the medallion layers
 
@@ -268,8 +261,9 @@ documentation.
 
 ### Reproducibility
 
-Profile run `2026-11-10_p3_profile` (code commit `980202f`, data snapshot v1, corpus_v1 sha256
-`6333aa6e...`), built by `scripts/profile_tables.py` and `notebooks/tabular_eda.ipynb`.
+Tabular numbers: profile run `2026-11-10_p3_profile` (code commit `980202f`, data snapshot v1, corpus_v1 sha256 `6333aa6e...`), built by `scripts/profile_tables.py` and `notebooks/tabular_eda.ipynb`.
+
+Text and embedding numbers: `notebooks/text_eda.ipynb`, re-run unchanged at notebook commit `a777cdc` (later commits changed only its explanatory text), with the corpus above, `eval/qa_eval.jsonl`, `BAAI/bge-small-en-v1.5`, spaCy `en_core_web_md` and seed 42. Outputs: Drive `04_results/p3/2026-12-01_p3_eda_text_rerun/` (tables, figures, executed notebook and `config.json`).
 
 
 ## 3. Model Training & Eval
@@ -296,8 +290,7 @@ documentation and the data disagree, at what cost in tokens and latency.
 **77 dev** and **55 test** (the test split was used only for the final runs). Types: lookup (38
 dev / 27 test), multihop (13 / 11), conflict (14 / 9) and unanswerable (12 / 8). Sources:
 NHANES 52, MIMIC 44, OMOP 19, cross-source 17. Every gold answer cites its document and
-section, and data-verifiable ones carry a SQL check. Of the test questions, 47 are answerable
-and 8 are not (6 false-premise, 2 out-of-scope). Conflict questions are the novelty claim: the
+section, and data-verifiable ones carry a SQL check. Of the test questions, 47 are answerable and 8 are not (6 false-premise, 2 out-of-scope). `needs_data` and `guessable` are defined in section 2. Conflict questions are the novelty claim: the
 documentation alone is misleading, most often because current MIMIC docs describe v2.x while
 the data is v1.0.
 
@@ -306,7 +299,7 @@ the data is v1.0.
 | Condition | What the model gets |
 |---|---|
 | C1 closed book | the question only |
-| C2 long context | the gold document(s) pasted in whole (an oracle-like upper bound for "read the right page") |
+| C2 long context | the gold document(s) pasted in whole (a right-document reference: the model is handed the gold page, which a real user would not have) |
 | C3 RAG | top-5 passages from hybrid retrieval (BM25 + dense `bge-small-en-v1.5`, reciprocal rank fusion) over structure-aware chunks |
 | C4 RAG + SQL checks | C3's passages, plus the results of up to 3 read-only SELECT queries written by a planning call |
 
@@ -315,14 +308,25 @@ the data is v1.0.
 There is no temperature setting, so we measure run-to-run noise with 3 repeats of every test
 run, all at one clean commit.
 
-**Prompts.** Three versioned prompt files in `src/medrag/generation/prompts/`: `answer_v1/v2`
+**Prompts.** Four versioned prompt files in `src/medrag/generation/prompts/`: `answer_v1/v2`
 (answering), `judge_v1` (scoring) and `verify_plan_v1` (C4's SQL planner). `answer_v2` says to
 answer from the passages first, allows the model's own knowledge if it says so, and requires
 abstaining when nothing supports an answer. It was chosen over a strict "passages only"
 prompt on dev: the strict one turned retrieval misses into abstentions (C3 multihop 0.231 vs
 0.923), so it would have counted the retriever's failures twice. The cost is that
 out-of-scope questions get answered from general knowledge (dev hallucination 0.000 -> 0.167
-for C3). We report both as a grounding-policy ablation.
+for C3). Dev results of the two prompts (one run each; 77 dev questions, 65 answerable for C2; D20):
+
+| Run | Accuracy (answerable) | Wrong abstain | Hallucination (unanswerable) |
+|---|---|---|---|
+| C1 closed book, `answer_v1` | 0.862 | 0.077 | 0.167 |
+| C1 closed book, `answer_v2` | 0.862 | 0.062 | 0.167 |
+| C2 long context, `answer_v1` | 0.785 | 0.169 | n/a |
+| C2 long context, `answer_v2` | 0.892 | 0.031 | n/a |
+| C3 RAG, `answer_v1` | 0.631 | 0.231 | 0.000 |
+| C3 RAG, `answer_v2` | 0.877 | 0.031 | 0.167 |
+
+*Wrong abstain = answerable questions the model declined. C1 was re-run with `answer_v2` so that every condition uses identical prompt text.*
 
 **Design choices we can defend with dev data (D21):**
 - *Retriever:* hybrid, BM25 and dense were within one or two questions of each other end to end,
@@ -358,26 +362,31 @@ Answerable accuracy (n = 47), mean (min-max):
 | Mean input tokens | 2,017 | 31,652 | 3,866 | 8,605 |
 | Mean latency (s) | 7.2 | 6.6 | 6.5 | 13.7 |
 
-Compare conditions on the answerable row only. C2 skips the 8 unanswerable questions by
-design, so its overall accuracy covers 47 questions and the others' cover 55 (including 8 that
-C1, C3 and C4 all get right). On overall accuracy C3 (0.745) looks close to C2 (0.766); on the
-same 47 questions it is clearly behind (0.702 vs 0.766, below C2's whole range).
+![Figure 3: P1 answerable accuracy by condition and by question type](figures/p1_answerable_accuracy.png)
+
+*Figure 3. Answerable accuracy on the test split, mean of 3 repeats. Left: all 47 answerable questions, with the min-max range over repeats as a black line. Right: by question type. Colours are the same in both panels. Source: Drive `04_results/p1/2026-11-27_p1_test_summary/summary.json`.*
+
+Compare conditions on the answerable row only. C2 skips the 8 unanswerable questions by design, so its overall accuracy covers 47 questions and the others' cover 55 (including 8 that C1, C3 and C4 all get right). On overall accuracy C3 (0.745) looks close to C2 (0.766); on the same 47 questions C3 is about 3 questions behind (0.702 vs 0.766, which is 33 against 36 of 47).
+
+The three repeats re-ask the same 47 questions, so they measure run-to-run noise, not how far a gap could move with different questions. Table 4 compares the conditions pairwise instead, with a paired bootstrap interval over questions and a sign test on the questions where two conditions differ.
+
+| A vs B | Difference | 95% interval | A better / B better / tied | Sign test p |
+|---|---|---|---|---|
+| C4 vs C1 | +0.206 | +0.092 to +0.333 | 13 / 2 / 32 | 0.007 |
+| C4 vs C3 | +0.149 | +0.057 to +0.255 | 8 / 1 / 38 | 0.039 |
+| C4 vs C2 | +0.085 | -0.014 to +0.191 | 7 / 3 / 37 | 0.344 |
+| C2 vs C1 | +0.121 | +0.014 to +0.241 | 8 / 4 / 35 | 0.388 |
+| C3 vs C1 | +0.057 | -0.028 to +0.156 | 5 / 3 / 39 | 0.727 |
+| C3 vs C2 | -0.064 | -0.142 to +0.000 | 1 / 4 / 42 | 0.375 |
+
+*Table 4. Paired comparisons of answerable accuracy (question score = share of its 3 repeats judged correct). Source: `scripts/p1_paired_tests.py`; Drive `04_results/p1/2026-12-05_p1_paired_tests/`. An interval that includes 0 means this test set cannot separate the two conditions.*
 
 Findings:
-1. **C4 is best** on answerable accuracy, conflict, multihop and needs_data = yes. Its gain
-   over C3 comes from the data questions (needs_data = yes 0.231 -> 0.641, conflict 0.333 ->
-   0.704, multihop 0.364 -> 0.697). This supports the hypothesis that verifying against the
-   data helps where documentation alone misleads.
-2. **Retrieval helps over closed book, but does not beat reading the right document.** C3 beats
-   C1 (0.702 vs 0.645) and matches C2 on lookup, but trails C2 on doc-only questions (0.882
-   vs 0.961, answerable questions only, so every condition is scored on the same questions),
-   consistent with top-5 retrieval missing context the full document has. C2 pays about 8x
-   C3's input tokens.
+1. **C4 scores highest** on answerable accuracy, conflict, multihop and needs_data = yes. Its gain over C3 (+0.149, interval +0.057 to +0.255; better on 8 questions, worse on 1) comes from the data questions (needs_data = yes 0.231 -> 0.641, conflict 0.333 -> 0.704, multihop 0.364 -> 0.697). Against closed book the gain is +0.206 (interval +0.092 to +0.333). Against long context it is +0.085 and the interval includes 0, so this test set cannot separate C4 from the right-document reference. The results support the hypothesis that verifying against the data helps where documentation alone misleads.
+2. **Retrieval alone is not clearly better than closed book, and is a little behind reading the right document.** C3 is 0.057 above C1 (interval -0.028 to +0.156) and 0.064 below C2 (interval -0.142 to +0.000; better on 1 question, worse on 4). With 47 questions neither gap is separable from chance. C3 matches C2 on lookup (0.963 vs 0.951) but trails it on doc-only questions (0.882 vs 0.961, answerable questions only, so every condition is scored on the same questions), consistent with top-5 retrieval missing context the full document has. C2 pays about 8x C3's input tokens.
 3. **Closed book is strong on lookups** (0.802), since many NHANES codes follow conventions
    the model already knows. This is why the `guessable` and `needs_data` breakdowns matter.
-4. **Differences are well above repeat noise.** C3 and C4 had range 0 across repeats; C1
-   varied by up to 0.022 and C2 by 0.042. Three repeats at one commit measure sampling noise
-   only, not sensitivity to prompt or retriever.
+4. **Repeat noise is small, but it is not the whole uncertainty.** On answerable accuracy, C3 and C4 had range 0 across repeats, C1 varied by up to 0.022 and C2 by 0.042. Per-type figures vary more (C4 conflict 0.667 to 0.778, C1 conflict 0.333 to 0.444), and one conflict question is worth 0.111, so the per-type differences in Figure 3 are suggestive, not tested. Three repeats at one commit measure sampling noise only, not sensitivity to prompt or retriever; Table 4 addresses the sampling of questions.
 5. **Cost:** C4 uses about 2.2x C3's input tokens and 2.1x its latency, because of its
    planning call.
 
@@ -407,13 +416,12 @@ Findings:
 | C1 closed book | cheapest and fastest; strong on conventions | no citations; wrong on version-specific facts and data-dependent questions; 0.199 abstained |
 | C2 long context | high doc-only accuracy; always cites the gold section | needs the right document known in advance (oracle-like); about 8x tokens; cannot handle unanswerable questions as run |
 | C3 RAG | cheap, cited, scales to the whole corpus | top-5 misses context; weakest on conflict (0.333) and data questions |
-| C4 RAG + SQL | best accuracy, fewest wrong or abstained answers; uses real data | 2 model calls; answers less traceable to cited docs; can trust misleading data; needs a read-only data connection |
+| C4 RAG + SQL | highest accuracy, fewest wrong or abstained answers; uses real data | 2 model calls; answers less traceable to cited docs; can trust misleading data; needs a read-only data connection |
 
 #### Limitations
 
 55 test questions (8 unanswerable); one generator model that is also the judge; a judge
-validated on 30 dev items by one annotator; the model runs inside Claude Code's harness
-through one seat, not a bare API call (D20); C4's SQL planner has no retry; gold answers
+validated on 30 dev items by one annotator; the model runs inside Claude Code's harness on one team member's Claude subscription login (a "seat"; we had no API credits), not through a bare API call (D20); C4's SQL planner has no retry; gold answers
 reflect the team's reading of the docs (an acceptable-alternative judgment applies).
 
 
@@ -1015,10 +1023,7 @@ who did the work.
 a separate verifier agent did not beat one agent with the same tools (Problem 2: strict F1 0.667
 against 0.710).
 
-In Problem 1, retrieval helped but did not by itself beat reading the right document: RAG
-answered 0.702 of answerable test questions correctly, closed book 0.645, and long context 0.766.
-Adding read-only SQL checks gave the best result, 0.851, with the largest gains on conflict,
-multi-hop and data-dependent questions, at about twice the tokens and latency. Errors were mostly
+In Problem 1, retrieval alone did not clearly help: RAG answered 0.702 of answerable test questions correctly against 0.645 closed book and 0.766 with long context, and neither gap is separable from chance with 47 questions (section 3.1). Adding read-only SQL checks gave the highest result, 0.851, which is separable from RAG and closed book but not from long context, with the largest gains on conflict, multi-hop and data-dependent questions, at about twice the tokens and latency. Errors were mostly
 abstentions, not invented answers, and no condition cited a passage it was not given. The data
 checks came with a cost in traceability: their answers were less fully supported by the passages
 they cited than plain RAG answers (0.682 against 0.861). The exploratory analysis shows why
