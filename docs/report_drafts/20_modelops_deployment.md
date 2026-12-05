@@ -8,8 +8,8 @@
 ## What we built
 
 The system answers documentation questions (P1) and proposes column mappings (P2) over three
-sources, and can check its answers against the data. The P2 pipeline is built and tested with a
-fake backend; no real P2 run exists yet. It has five parts.
+sources, and can check its answers against the data. Both P2 pipelines ran on the
+P2 test split (section 3.2). It has five parts.
 
 ```
  data/docs (MIMIC, OMOP, NHANES)                data/project.duckdb  (frozen snapshot v1, read-only)

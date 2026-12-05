@@ -5,7 +5,7 @@
      sections 4, 5, 7, 10 and 11, configs/p2.yaml, configs/base.yaml, src/medrag_p2/ (CLAUDE.md,
      tools.py, agents.py, scoring.py, prompts/) and PR #33 (decision cards, merged).
      2026-12-03 (Ryan, task 29 peer review): D24 is DECIDED and the reference mapping is frozen
-     (v2, PR #40), so its counts are quoted; primary metric and win rule from PR #42; added
+     (v2, PR #40), so its counts are quoted; primary metric and win rule from D29; added
      Limitations. D25-D26 are still PROPOSED. -->
 
 # Problem 2: schema mapping, single agent versus multi-agent
@@ -24,7 +24,7 @@ pipeline is the champion and the single agent the challenger (`src/medrag_p2/CLA
 - **Source and target.** The source is the MIMIC-IV demo v1.0 (schemas `mimic_demo_v1_0_core`,
   `_hosp` and `_icu`), the release the OMOP demo was built from (D5). The target is the OMOP
   CDM 5.3. The agents are told that the documentation describes MIMIC v2.x while the data is
-  v1.0, and that where the two disagree the data is what they map (`base_v1` prompt).
+  v1.0, and that where the two disagree the data is what they map (`base_v2` prompt).
 - **Reference mapping (D16).** One row per (MIMIC v1.0 source column, OMOP target field) pair.
   `is_primary` marks a column's main target, and columns the ETL drops get a `not_mapped` row,
   so precision penalises invented mappings. Each row cites lines in the OHDSI/MIMIC ETL code and
@@ -74,7 +74,8 @@ cost metrics instead (D25).
 
 Five versioned files in `src/medrag_p2/prompts/`, selected in `configs/p2.yaml` (`p2.prompts`):
 
-- `base_v1.txt`, shared by every role: the Silver-layer task, the spec fields and mapping types,
+- `base_v2.txt` (D30: `base_v1` plus one sentence saying reshaping counts as `transform`),
+  shared by every role: the Silver-layer task, the spec fields and mapping types,
   the evidence rules ("never invent a citation or a result"), the v1.0 versus v2.x warning, that
   no OMOP data can be seen, and the one-JSON-step-per-reply protocol.
 - `single_v1.txt`: the only agent on the table, with all three tools; check claims against the
@@ -156,11 +157,10 @@ Per run, overall and per table, in `metrics.json`:
   `cost_usd_estimate`, `blocked_tool_calls`, `tables_with_error`, `tables_with_warning` and
   `needs_human_specs`.
 
-Cleaning-rule correctness needs a judge and is not scored yet (D25). Each condition runs three
-times, or two if time runs short (task 18's fallback, PR #42), and we report the mean and the
-spread.
+Cleaning-rule correctness needs a judge and is not scored yet (D25). Each architecture ran three
+times on the test split (D29), and we report the mean and the spread.
 
-**Primary metric and win rule** (fixed before any real P2 run, PR #42). The headline is
+**Primary metric and win rule** (fixed before any real P2 run, D29). The headline is
 strict `f1` on the test split, as mean (min-max) over the repeats. The architecture with the
 higher mean strict F1 wins if the two repeat ranges don't overlap (ranges that touch count as
 overlapping); otherwise we report no clear difference. A repeat that makes no specs counts as
@@ -177,7 +177,8 @@ value-mapping rule through the read-only connection, writes a Silver preview CSV
 the decision; rejecting leaves the column unmapped. A rule that cannot run is refused rather
 than approved. The demo (`src/medrag_p2/decision_card.py`, PR #33) runs on a labelled
 mock (`patients.gender`, where the proposer swaps the gender concept ids and the verifier
-rejects the spec), not on a run result; a real card needs a multi-agent dev run.
+rejects the spec), not on a run result; cards for the test runs' `needs_human` specs were not
+built for this report.
 
 ## Design trade-offs
 
@@ -203,13 +204,60 @@ rejects the spec), not on a run result; a real card needs a multi-agent dev run.
 - **Field level only.** Concept values (D16) and cleaning-rule correctness (D25) are not
   scored.
 - **The version conflict is given away.** The base prompt tells the agents that the
-  documentation describes v2.x and the data is v1.0 (`base_v1.txt`, "Things to know"), so
+  documentation describes v2.x and the data is v1.0 (`base_v2.txt`, "Things to know"), so
   P2 cannot test whether agents notice that conflict on their own. P1's C4 is not told.
+
+## Results (test split)
+
+Three repeats per architecture ran on Dec 5 at commit `dde48b2` with a clean tree
+(`results/2026-12-05_p2_{single,multi}_test_r{1,2,3}`). The table and the verdict come from
+`results/2026-12-05_p2_test_summary/`: `table.md` from `scripts/p2_results_table.py` and
+`verdict.json` from the D29 rule. Cells are mean (min-max) over the three repeats; cost is per
+run, summed over the four tables. In multi-agent repeat 2 a network outage failed two tables;
+they were re-run with `--resume`, which redoes only the failed tables at the same commit and
+settings (D26).
+
+| Metric | Single agent | Multi-agent |
+|---|---|---|
+| `f1` | 0.710 (0.699–0.731) | 0.667 (0.648–0.692) |
+| `precision` | 0.634 (0.621–0.644) | 0.588 (0.567–0.610) |
+| `recall` | 0.807 (0.778–0.844) | 0.770 (0.756–0.800) |
+| `f1_lenient` | 0.837 (0.828–0.842) | 0.808 (0.785–0.840) |
+| `top1_accuracy` | 0.667 (0.629–0.714) | 0.648 (0.600–0.686) |
+| `top3_accuracy` | 0.781 (0.743–0.829) | 0.733 (0.714–0.771) |
+| `mapping_type_accuracy` | 0.908 (0.886–0.921) | 0.913 (0.882–0.941) |
+| `evidence_valid_share` | 0.715 (0.638–0.763) | 0.254 (0.190–0.322) |
+| `verifier_catch_rate` | — | 0.248 (0.154–0.375) |
+| `verifier_false_alarm_rate` | — | 0.132 (0.114–0.170) |
+| `model_calls` | 35.3 (33–37) | 84.3 (80–91) |
+| `latency_s` | 560.376 (521.266–612.289) | 1004.951 (905.600–1168.613) |
+| `cost_usd_estimate` | 2.793 (2.582–2.992) | 6.316 (5.859–6.763) |
+| `needs_human_specs` | 0.0 (0–0) | 8.7 (7–11) |
+| `blocked_tool_calls` | 0.0 (0–0) | 4.0 (4–4) |
+
+**Verdict (D29): the single agent wins.** Its strict F1 range (0.699-0.731) lies above the
+multi-agent range (0.648-0.692), so the ranges don't overlap. The gap between them is small,
+though, and the repeats measure only run-to-run noise (see Limitations).
+
+- **Mapping quality.** The single agent is also ahead on lenient F1 (0.837 against 0.808),
+  top-1 (0.667 against 0.648) and top-3 accuracy (0.781 against 0.733). The multi-agent
+  pipeline is ahead only on `mapping_type_accuracy` (0.913 against 0.908) and on the
+  `transfers` table (strict F1 0.836 against 0.820).
+- **Hardest table.** `diagnoses_icd` has the lowest strict F1 for both (0.567 single, 0.437
+  multi): diagnosis codes route by concept domain to several OMOP tables (D24).
+- **The verifier.** It rejected or sent to a human 0.248 of the proposer's wrong first-round
+  specs and 0.132 of the right ones, and left 8.7 `needs_human` specs per run (7-11), the
+  input for decision cards.
+- **Evidence.** 0.715 of the single agent's specs have valid evidence against 0.254 for the
+  multi-agent pipeline. Its proposer has no tools and writes its evidence from the retriever's
+  findings, so more of its citations fail to re-run or to match a corpus section.
+- **Cost.** The multi-agent pipeline used more than twice the model calls (84.3 against 35.3)
+  and list-price cost ($6.32 against $2.79 per run), and took 1,005 s against 560 s.
+- **Answer-key guard.** Each multi-agent run had 4 blocked tool calls, all `profile_column`
+  calls outside the v1.0 source schemas; no SQL reached the OMOP answer key.
 
 ## Status
 
-D24 is DECIDED: the reference mapping is frozen as `eval/p2/p2_ground_truth.csv` (v2, sha256
-in D24; PR #40). D25 and D26 stay PROPOSED until the dev runs. **No real P2 run exists yet**;
-the pipeline is tested with a fake backend only. The test results come from the task 18 runs
-(three per architecture, or two if time runs short, per the tracker), written to
-`results/<date>_p2_<condition>/` like every other run.
+D24, D25, D26, D29 and D30 are DECIDED. The dev runs
+(`results/2026-12-05_p2_{single,multi}_dev_r1`) were used only to check timing and warnings
+before the test runs (D25, D26); no setting changed after them.
