@@ -212,10 +212,10 @@ built for this report.
 Three repeats per architecture ran on Dec 5 at commit `dde48b2` with a clean tree
 (`results/2026-12-05_p2_{single,multi}_test_r{1,2,3}`). The table and the verdict come from
 `results/2026-12-05_p2_test_summary/`: `table.md` from `scripts/p2_results_table.py` and
-`verdict.json` from the D29 rule. Cells are mean (min-max) over the three repeats; cost is per
-run, summed over the four tables. In multi-agent repeat 2 a network outage failed two tables;
-they were re-run with `--resume`, which redoes only the failed tables at the same commit and
-settings (D26).
+`verdict.json` from `scripts/p2_verdict.py` (the D29 rule). Cells are mean (min-max) over the three
+repeats; cost is per run, summed over the four tables. In multi-agent repeat 2 a network outage
+failed two tables; they were re-run with `--resume`, which redoes only the failed tables at the
+same commit and settings (D26).
 
 | Metric | Single agent | Multi-agent |
 |---|---|---|

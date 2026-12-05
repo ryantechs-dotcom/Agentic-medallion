@@ -600,10 +600,10 @@ built for this report.
 Three repeats per architecture ran on Dec 5 at commit `dde48b2` with a clean tree
 (`results/2026-12-05_p2_{single,multi}_test_r{1,2,3}`). The table and the verdict come from
 `results/2026-12-05_p2_test_summary/`: `table.md` from `scripts/p2_results_table.py` and
-`verdict.json` from the D29 rule. Cells are mean (min-max) over the three repeats; cost is per
-run, summed over the four tables. In multi-agent repeat 2 a network outage failed two tables;
-they were re-run with `--resume`, which redoes only the failed tables at the same commit and
-settings (D26).
+`verdict.json` from `scripts/p2_verdict.py` (the D29 rule). Cells are mean (min-max) over the three
+repeats; cost is per run, summed over the four tables. In multi-agent repeat 2 a network outage
+failed two tables; they were re-run with `--resume`, which redoes only the failed tables at the
+same commit and settings (D26).
 
 | Metric | Single agent | Multi-agent |
 |---|---|---|
@@ -932,13 +932,12 @@ folder or a decision entry.
 
 - **Roles (project tracker, owner column).** Ryan Dsouza: project management (tracker, task
   assignments), scope check, repository, data download, shared formats, documentation corpus,
-  retriever and agent tools, Problem 1 evaluation set, conditions and final runs, embeddings
-  and output inspection, Problem 2 report section, final runs and comparison tables,
-  submission. Jack Light: Bronze profiler and tabular EDA,
-  data summary, Problem 1 report section, Model Ops write-ups, decision-card demo and code
-  cleanup. Skylar Liu: Problem 2 reference mapping, single- and multi-agent pipelines, slide
-  deck. Nikhil Sharma: text EDA. Shared:
-  report compile (Jack and Ryan); kickoff, peer review and rehearsal (all).
+  retriever and agent tools, Problem 1 evaluation set, conditions and final runs, embeddings and
+  output inspection, Problem 2 report section and final runs. Jack Light: Bronze profiler and
+  tabular EDA, data summary, Problem 1 report section, Model Ops write-ups, decision-card demo and
+  code cleanup. Skylar Liu: Problem 2 reference mapping, single- and multi-agent pipelines, slide
+  deck. Nikhil Sharma: text EDA, comparison tables, submission. Shared: report compile (Jack and
+  Ryan); kickoff, peer review and rehearsal (all).
 - **Tracker.** One table of tasks with owner, due date, rubric section, a "done when"
   criterion, status and the tasks each one waits on.
 - **Git.** One branch per tracker task, a pull request to `main` for every change, and a review
