@@ -112,6 +112,9 @@ def render_card(card: dict, impact: dict | None = None) -> str:
     if impact is not None:
         lines += ["", "Impact if the default is approved:"]
         lines += ["  " + line for line in summarize(impact).splitlines()]
+        if impact["executable"]:
+            lines.append("  (This is what the rule changes. It does not test the verifier's "
+                         "concern above.)")
     lines += ["", "Options:", "  approve  use the default rule as proposed",
               "  approve with --rule  use an edited rule",
               "  reject   leave the column unmapped for now"]

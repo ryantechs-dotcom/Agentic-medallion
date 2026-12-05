@@ -467,3 +467,12 @@ def test_card_for_a_spec_revised_to_another_target_keeps_the_column_history():
     card = dc.build_card(row, "t.stoptime")
     assert card["first_proposal"]["target_field"] == "end_date"
     assert [v["reason"] for v in card["verdicts"]] == ["about the date"]
+
+
+def test_impact_block_says_it_does_not_test_the_verifiers_concern():
+    card = dc.build_card(dc.mock_row(), "patients.gender")
+    executable = {"executable": True, "rule": "x", "rows": [], "n_rows": 0, "n_unmapped": 0,
+                  "n_null_source": 0, "unmatched_keys": []}
+    assert "does not test the verifier's concern" in dc.render_card(card, executable)
+    refused = {"executable": False, "rule": "x", "reason": "no", "unmatched_keys": []}
+    assert "does not test the verifier's concern" not in dc.render_card(card, refused)
