@@ -46,10 +46,11 @@ documentation and runs read-only SQL checks (C4) answers 0.851 of the 47 answera
 questions correctly (mean of three repeats), against 0.702 for retrieval alone (C3), 0.766 when
 handed the right document whole (C2), and 0.645 closed book (C1). The gain is concentrated in
 questions where documentation and data disagree. None of C1, C3 and C4 hallucinated on the 8
-unanswerable test questions (C2 is not run on them), though that is too few to separate them.
-Problem 2 (single- versus multi-agent schema mapping, section 3.2) is a design whose pipeline is
-tested with a fake backend only; no real P2 run exists yet, so its results are not reported. A
-conflict classifier (Problem 3) was scoped out (D28).
+unanswerable test questions (C2 is not run on them), though that is too few to separate them;
+on the 12 unanswerable dev questions C3 hallucinated on 2 and C4 on 3, so the problem is not
+solved. Problem 2 (single- versus multi-agent schema mapping, section 3.2) is a design whose
+pipeline is tested with a fake backend only; no real P2 run exists yet, so its results are not
+reported. A conflict classifier (Problem 3) was scoped out (D28).
 
 
 ## 1. Introduction
@@ -840,6 +841,12 @@ team Drive. Every run folder holds its config, outputs and metrics, with the git
 prompt hashes (`docs/contracts.md` section 9), so the numbers in this report trace to a run
 folder or a decision entry.
 
+- **Repository:** https://github.com/ryantechs-dotcom/Agentic-medallion (public). The submitted
+  version is the tag `submission` on `main`.
+- **Commits behind the numbers:** the Problem 1 test runs ran at commit `0b80f1e` with a clean
+  tree (D23, D27), and the EDA profile run at `980202f` (section 2). Each run folder records its
+  own commit, so any other number traces the same way.
+
 
 ## 6. Management
 
@@ -860,6 +867,25 @@ folder or a decision entry.
 - **Research integrity.** Evaluation sets and reference mappings are built before the system
   they score, gold answers are never edited to match outputs, test splits are used only for
   final runs, and report numbers come only from run folders (`CLAUDE.md`).
+
+**Timeline.** Planned dates are the tracker's due dates, or the Problem 1 plan's milestones
+(`docs/PROBLEM1_PLAN.md`) where the tracker has no task; actual dates come from the repository
+history and the decision log.
+
+| Milestone | Planned | Actual |
+|---|---|---|
+| Repository and frozen Problem 1 question set v1 | Nov 6 | Nov 3 (first commit) |
+| Problem 1 conditions C1 and C2 on dev | Nov 10 | Nov 10 (D20) |
+| C3 retriever and chunking ablation on dev | Nov 17 | Nov 19 (D21) |
+| Problem 1 final test runs (C1-C4) | Nov 20 | Nov 27, commit `0b80f1e` (D23, D27) |
+| Problem 2 reference mapping frozen | Nov 6 | Dec 3, version 2 (D24) |
+| Problem 2 final runs | Dec 5 | not run for this report |
+| Report v1 compiled and peer reviewed | Nov 24, Dec 1 | Dec 1, Dec 2 |
+
+**Scope changes.** Problem 3 (conflict classification) was scoped out on Dec 2 (D28). The
+Problem 2 reference mapping was frozen on Dec 3, about four weeks after its planned date (D24),
+and the Problem 2 final runs have not been done. Some task owners changed on Dec 1-3 to match
+who did the work.
 
 
 ## 7. Conclusion
