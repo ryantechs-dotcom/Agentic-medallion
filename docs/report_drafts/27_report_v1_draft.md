@@ -47,9 +47,9 @@ questions correctly (mean of three repeats), against 0.702 for retrieval alone (
 handed the right document whole (C2), and 0.645 closed book (C1). The gain is concentrated in
 questions where documentation and data disagree. None of C1, C3 and C4 hallucinated on the 8
 unanswerable test questions (C2 is not run on them), though that is too few to separate them.
-Problem 2 compares single- and multi-agent schema mapping; its results follow the ground-truth
-freeze (task 12) and the final runs (task 18). A conflict classifier (Problem 3) was scoped
-out (D28).
+Problem 2 (single- versus multi-agent schema mapping, section 3.2) is a design whose pipeline is
+tested with a fake backend only; no real P2 run exists yet, so its results are not reported. A
+conflict classifier (Problem 3) was scoped out (D28).
 
 
 ## 1. Introduction
@@ -843,13 +843,14 @@ folder or a decision entry.
 
 ## 6. Management
 
-- **Roles (project tracker, owner column).** Ryan Dsouza: repository, data download, shared
-  formats, documentation corpus, retriever and agent tools, Problem 1 evaluation set and
-  conditions. Jack Light: Bronze profiler and tabular EDA, data summary, Problem 1 report
-  section, Model Ops write-ups, decision-card demo and code cleanup. Skylar Liu: Problem 2
-  reference mapping, single- and multi-agent pipelines and final runs, slide deck. Nikhil
-  Sharma: project manager; scope, text EDA, Problem 1 final runs, embeddings, comparison
-  tables, Problem 2 report section, report compile and submission.
+- **Roles (project tracker, owner column).** Ryan Dsouza: project management (tracker, task
+  assignments), scope check, repository, data download, shared formats, documentation corpus,
+  retriever and agent tools, Problem 1 evaluation set, conditions and final runs, embeddings
+  and output inspection, Problem 2 report section. Jack Light: Bronze profiler and tabular EDA,
+  data summary, Problem 1 report section, Model Ops write-ups, decision-card demo and code
+  cleanup. Skylar Liu: Problem 2 reference mapping, single- and multi-agent pipelines, slide
+  deck. Nikhil Sharma: text EDA, Problem 2 final runs, comparison tables, submission. Shared:
+  report compile (Jack and Ryan); kickoff, peer review and rehearsal (all).
 - **Tracker.** One table of tasks with owner, due date, rubric section, a "done when"
   criterion, status and the tasks each one waits on.
 - **Git.** One branch per tracker task, a pull request to `main` for every change, and a review
@@ -872,9 +873,9 @@ checks came with a cost in traceability: their answers were less fully supported
 they cited than plain RAG answers (0.682 against 0.861). The exploratory analysis shows why
 verification matters for Silver rules: NHANES refusal codes are not just 7 and 9, NHANES zeros are
 stored as 5.4e-79 (D10), and the OMOP conversion and current documentation describe different
-MIMIC versions. Problem 2 results follow the ground-truth freeze (task 12) and the final runs
-(task 18); section 3.2 describes the design. We scoped out conflict classification (D28) and note
-it as future work.
+MIMIC versions. Problem 2 (single- versus multi-agent schema mapping, section 3.2) is a design
+whose pipeline is tested with a fake backend only; no real P2 run exists yet, so its results are
+not reported. We scoped out conflict classification (D28) and note it as future work.
 
 **Limitations.** The test set has 55 questions, 8 of them unanswerable. One model generates the
 answers, judges them and plans the data checks, and the judge was validated on 30 items by one
