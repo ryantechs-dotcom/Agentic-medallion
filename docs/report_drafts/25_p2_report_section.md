@@ -156,15 +156,17 @@ Per run, overall and per table, in `metrics.json`:
   `cost_usd_estimate`, `blocked_tool_calls`, `tables_with_error`, `tables_with_warning` and
   `needs_human_specs`.
 
-Cleaning-rule correctness needs a judge and is not scored yet (D25). Each condition runs at
-least three times, and we report the mean and the spread (`src/medrag_p2/CLAUDE.md`).
+Cleaning-rule correctness needs a judge and is not scored yet (D25). Each condition runs three
+times, or two if time runs short (task 18's fallback, PR #42), and we report the mean and the
+spread.
 
 **Primary metric and win rule** (fixed before any real P2 run, PR #42). The headline is
-strict `f1` on the test split, as mean (min-max) over the repeats. The multi-agent pipeline
-wins if its mean strict F1 is higher and the two repeat ranges don't overlap; otherwise we
-report no clear difference. Every other metric, `f1_lenient` and cost included, is reported
-next to it but does not pick the winner. Strict is the headline because lenient recall can
-credit an acceptable alternative in place of a missed primary target (D24).
+strict `f1` on the test split, as mean (min-max) over the repeats. The architecture with the
+higher mean strict F1 wins if the two repeat ranges don't overlap (ranges that touch count as
+overlapping); otherwise we report no clear difference. A repeat that makes no specs counts as
+F1 = 0. Every other metric, `f1_lenient` and cost included, is reported next to it but does
+not pick the winner. Strict is the headline because lenient recall can credit an acceptable
+alternative in place of a missed primary target (D24).
 
 ## Human in the loop: decision cards (task 19, PR #33)
 
@@ -209,5 +211,5 @@ rejects the spec), not on a run result; a real card needs a multi-agent dev run.
 D24 is DECIDED: the reference mapping is frozen as `eval/p2/p2_ground_truth.csv` (v2, sha256
 in D24; PR #40). D25 and D26 stay PROPOSED until the dev runs. **No real P2 run exists yet**;
 the pipeline is tested with a fake backend only. The test results come from the task 18 runs
-(three per architecture, per the tracker), written to `results/<date>_p2_<condition>/` like
-every other run.
+(three per architecture, or two if time runs short, per the tracker), written to
+`results/<date>_p2_<condition>/` like every other run.
