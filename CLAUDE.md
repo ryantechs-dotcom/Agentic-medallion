@@ -20,7 +20,9 @@ poorly structured system of record, by retrieving documentation AND verifying it
 - Problem 2 - schema mapping, single-agent vs. multi-agent: **Skylar** (also SME for gold
   answers; code and prompts in `src/medrag_p2/`)
 - Problem 3 - conflict classification: **Jack**
-- EDA, evaluation lead, project manager: **Nikhil**
+- Project management (tracker, task assignments): **Ryan**
+- Text EDA (task 10); P2 final runs, comparison tables and submission (tasks 18, 23, 32):
+  **Nikhil**
 Don't change code or files another owner is responsible for without saying so explicitly.
 
 ## Team plan and tracker
