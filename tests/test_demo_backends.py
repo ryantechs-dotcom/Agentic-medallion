@@ -129,6 +129,8 @@ def test_pick_ollama_without_model_raises():
     ("- amount (DECIMAL(18,3))", "amount", "DECIMAL(18,3)"),
     ("- a (b) (INTEGER)", "a (b)", "INTEGER"),
     ("- a (b) (DECIMAL(9,2))", "a (b)", "DECIMAL(9,2)"),
+    ("- n (DECIMAL(18,3)[])", "n", "DECIMAL(18,3)[]"),
+    ("- tags (VARCHAR[])", "tags", "VARCHAR[]"),
 ])
 def test_column_line_parses_names_with_brackets(line, name, dtype):
     assert backends.COLUMN_LINE.match(line).groups() == (name, dtype)

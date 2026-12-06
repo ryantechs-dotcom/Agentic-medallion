@@ -166,8 +166,8 @@ def review(ws: Workspace, spec: dict, action: str, reviewer: str, rule: str | No
     qid = f"{spec['source_schema']}.{spec['source_table']}"
     card = card_for(spec, qid)
     applied = None
-    used_rule = rule or spec["transform_rule"]
     if action == "approve":
+        used_rule = rule or spec["transform_rule"]
         con = connect(ws)
         try:
             applied = decision_card.apply_rule(con, spec, used_rule)

@@ -46,7 +46,8 @@ def _markdown_sections(name: str, text: str) -> list[tuple[str, str]]:
         if not line:
             continue
         marker = line[:3]
-        if marker in FENCES and (fence is None or marker == fence):
+        one_line = marker in FENCES and line.count(marker) >= 2  # ```code``` opens nothing
+        if marker in FENCES and not one_line and (fence is None or marker == fence):
             fence = None if fence else marker
         match = HEADING.match(line) if fence is None and marker not in FENCES else None
         if match:

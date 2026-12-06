@@ -19,9 +19,9 @@ RESULTS_CAVEAT = (
     "models and other data are not evaluated."
 )
 # A column line of `medrag_p2.agents.table_task`: "- name (dtype)"
-# The name is greedy (it may contain " ("); the type may hold one level of parentheses,
-# as in DECIMAL(18,3).
-COLUMN_LINE = re.compile(r"^- (.+) \(([A-Za-z][^()]*(?:\([^()]*\))?)\)$")
+# The name is greedy (it may contain " ("); the type may hold one level of parentheses and
+# array suffixes, as in DECIMAL(18,3) or DECIMAL(18,3)[].
+COLUMN_LINE = re.compile(r"^- (.+) \(([A-Za-z][^()]*(?:\([^()]*\))?(?:\[\d*\])*)\)$")
 CLOUD_NOTICE = (
     "Claude Code sends the question, passages and SQL results to Anthropic. Check your "
     "data-use agreement before using it on non-public data (report 4.1)."

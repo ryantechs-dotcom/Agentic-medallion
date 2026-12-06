@@ -184,6 +184,11 @@ def test_headings_inside_code_fences_are_body_text():
     assert "# not a heading" in records[0]["text"] and "## nor this" in records[0]["text"]
 
 
+def test_one_line_fence_does_not_hide_later_headings():
+    records, _ = docs.records_from_upload("o.md", b"# A\n```x = 1```\n# B\nbeta")
+    assert [r["section"] for r in records] == ["A", "B"]
+
+
 def test_repeated_headings_never_collide():
     records, _ = docs.records_from_upload("r.md", b"# B (2)\none\n# B\ntwo\n# B\nthree")
     ids = [r["id"] for r in records]
