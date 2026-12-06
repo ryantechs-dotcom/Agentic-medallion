@@ -1,0 +1,82 @@
+"""Replay of the saved P1 and P2 runs behind the report, graded with no model calls.
+
+Nothing is re-run: answers, SQL, specs and judge verdicts are read from the run folders. The
+P2 right/wrong marks are recomputed deterministically from the frozen ground truth.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+from pathlib import Path
+
+from medrag.evaluation.runner import load_eval_rows
+from medrag_p2.scoring import gold_index, is_right
+
+REPLAY_RUNS = {"ask": "2026-11-27_p1_c4_rag_verify_test_r1",
+               "map": "2026-12-05_p2_single_test_r1"}
+
+
+def read_jsonl(path: Path) -> list[dict]:
+    with path.open(encoding="utf-8") as fh:
+        return [json.loads(line) for line in fh if line.strip()]
+
+
+def available(results_dir: Path) -> dict[str, bool]:
+    """Which replays have their saved outputs on disk."""
+    return {key: (Path(results_dir) / folder / "outputs.jsonl").is_file()
+            for key, folder in REPLAY_RUNS.items()}
+
+
+def replay_questions(results_dir: Path, config: dict) -> list[dict]:
+    """Test-split questions with the saved output and judge verdict, joined on qid."""
+    run = Path(results_dir) / REPLAY_RUNS["ask"]
+    outputs = {row["qid"]: row for row in read_jsonl(run / "outputs.jsonl")}
+    judgments = {row["qid"]: row for row in read_jsonl(run / "judgments.jsonl")}
+    questions = []
+    for row in load_eval_rows(config, "test"):
+        qid = row["qid"]
+        if qid not in outputs:
+            continue
+        judgment = judgments.get(qid, {})
+        questions.append({"qid": qid, "question": row["question"], "qtype": row["qtype"],
+                          "needs_data": row["needs_data"], "gold_answer": row["gold_answer"],
+                          "verdict": judgment.get("verdict"),
+                          "rationale": judgment.get("rationale"), "output": outputs[qid]})
+    return questions
+
+
+def replay_ask(row: dict) -> dict:
+    """A saved answer in the shape of `pipeline.ask`, plus gold answer, verdict, rationale.
+
+    `row` is an item of `replay_questions` or a bare saved output row. The saved run kept only
+    a text summary of each SQL result, so `sql` items carry `result: None` and a `summary`.
+    """
+    output = row.get("output", row)
+    sql = [{"query": call["input"]["sql"], "result": None, "summary": call["output_summary"]}
+           for call in output.get("tool_calls", []) if call["tool"] == "run_sql"]
+    passages = [{"id": chunk["chunk_id"], "doc": chunk["doc"], "section": chunk["section"],
+                 "text": chunk.get("text", "")} for chunk in output.get("retrieved", [])]
+    return {"passages": passages, "sql": sql, "answer": output.get("answer"),
+            "citations": output.get("citations", []), "abstained": output.get("abstained"),
+            "usage": output.get("usage", {}), "latency_s": output.get("latency_s"),
+            "error": output.get("error"), "gold_answer": row.get("gold_answer"),
+            "verdict": row.get("verdict"), "rationale": row.get("rationale")}
+
+
+def replay_tables(results_dir: Path, gt_rows: list[dict]) -> dict[str, dict]:
+    """Table -> saved mapping output, each spec marked `right` against the ground truth."""
+    index = gold_index(gt_rows)
+    tables = {}
+    for output in read_jsonl(Path(results_dir) / REPLAY_RUNS["map"] / "outputs.jsonl"):
+        output = copy.deepcopy(output)
+        for spec in output.get("specs", []):
+            spec["right"] = is_right(spec, index)
+        tables[output["table"]] = output
+    return tables
+
+
+def replay_accuracy(questions: list[dict]) -> float:
+    """Share of answerable questions (qtype other than unanswerable) judged correct."""
+    answerable = [q for q in questions if q["qtype"] != "unanswerable"]
+    return sum(q["verdict"] == "correct" for q in answerable) / len(answerable)
