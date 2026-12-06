@@ -400,6 +400,13 @@ that recur in all 3 repeats.
   target and a wrong rule counts as a hit.
 - Spec kinds use the target alone. A spec with the right target for the wrong reason is a hit.
 
+**Diversity and bias.** Outputs vary little between repeats (C3's answerable accuracy has range
+0, and all 14 questions C3 ever fails are stable), so three repeats show little sampling
+diversity. The judge is the same model as the generator, which risks favouring its own answers;
+against 30 hand labels it was stricter than the human, not more lenient (D22). The evaluation
+set leans toward NHANES (52 of 132 questions), and Problem 2 is scored against one ETL team's
+choices, so both results partly reflect those sources.
+
 ### 2.5 Consequences for the medallion layers
 
 - **Bronze** keeps every table unchanged and records a column profile (type, null count,
@@ -529,7 +536,7 @@ Answerable accuracy (n = 47), mean (min-max):
 
 ![Figure 8: P1 answerable accuracy by condition and by question type](figures/p1_answerable_accuracy.png)
 
-*Figure 8. Answerable accuracy on the test split, mean of 3 repeats. Left: all 47 answerable questions, with the min-max range over repeats as a black line. Right: by question type. Colours are the same in both panels. Drawn by `scripts/p1_accuracy_figure.py` from Drive `04_results/p1/2026-11-27_p1_test_summary/summary.json`.*
+*Figure 8. Answerable accuracy on the test split, mean of 3 repeats. Left: all 47 answerable questions, with the min-max range over repeats as a black line. Right: by question type. Colours are the same in both panels. Drawn by `scripts/p1_accuracy_figure.py` from Drive `04_results/p1/2026-11-27_p1_test_summary/summary.json`, the same 12 runs as `2026-12-01_p1_test_summary` (section 3.4), which regenerates this summary at the same commit and adds the needs_data rows.*
 
 Compare conditions on the answerable row only. C2 skips the 8 unanswerable questions by design, so its overall accuracy covers 47 questions and the others' cover 55 (including 8 that C1, C3 and C4 all get right). On overall accuracy C3 (0.745) looks close to C2 (0.766); on the same 47 questions C3 is about 3 questions behind (0.702 vs 0.766, which is 33 against 36 of 47).
 
@@ -852,6 +859,13 @@ though, and the repeats measure only run-to-run noise (see Limitations).
 - **Answer-key guard.** Each multi-agent run had 4 blocked tool calls, all `profile_column`
   calls outside the v1.0 source schemas; no SQL reached the OMOP answer key.
 
+#### Pros and cons
+
+| | Pros | Cons |
+|---|---|---|
+| Single agent | higher strict F1 (0.710) and lenient F1 (0.837); 0.715 of specs have valid evidence; 35.3 model calls and $2.79 per run | no independent check: every spec stays `proposed`, so nothing is routed to a human |
+| Multi-agent | a separate verifier checks specs against the data and sends 8.7 per run to `needs_human` decision cards; slightly higher `mapping_type_accuracy` (0.913) | lower strict F1 (0.667); the verifier caught 0.248 of wrong first-round specs and flagged 0.132 of right ones; 0.254 valid evidence (the proposer has no tools); 84.3 model calls, $6.32 and 1,005 s per run |
+
 #### Status
 
 D24, D25, D26, D29 and D30 are DECIDED. The dev runs
@@ -969,7 +983,7 @@ P2 test split (section 3.2). It has five parts.
 | Vector store | No database server. The corpus is small (1,325 structure chunks), so embeddings are a NumPy array cached on disk, keyed by a hash of the chunk texts, and searched in memory. | Simple and reproducible. It would not scale to a large or frequently updated corpus. |
 | Keyword index | BM25 over the same chunks, fused with the dense ranking by reciprocal rank fusion (k = 60) | Hybrid had the best recall@1 and MRR on dev (D21). |
 | Data store | DuckDB file, opened read-only through `medrag.db.connect()`; SQL tool allows a single SELECT/WITH, 50 rows, 10 s | The snapshot is frozen and never edited (project rule in CLAUDE.md). P2's tools refuse queries that touch the OMOP, v2.2 or NHANES schemas, so agents cannot read the answer key (D25). |
-| Orchestration | P1: a fixed pipeline (C4 = retrieval, one planning call, up to 3 SQL queries, one answer call). P2: a step loop with step budgets and a forced finish at the last step (D25, D26). | A fixed pipeline makes C3 vs C4 differ in one thing. The P2 loop needs resume after backend failures. |
+| Orchestration | P1: a fixed pipeline (C4 = retrieval, one planning call, up to 3 SQL queries, one answer call). P2: a step loop with step budgets and a forced finish at the last step (D25, D26). Planning: C4's planning call (`verify_plan_v1`) chooses up to 3 SQL checks; in P2 the agent chooses its next tool call at every step, and the multi-agent order (retriever -> proposer -> verifier) is fixed. Memory: short-term only. Each call is stateless and is sent the whole transcript of its table's run; nothing carries over between tables or runs. | A fixed pipeline makes C3 vs C4 differ in one thing. The P2 loop needs resume after backend failures. |
 | Config and prompts | `configs/base.yaml` plus one YAML per condition; versioned prompt files with sha256 recorded per run | Thresholds and parameters live in config, not code. |
 | Experiment tracking | One folder per run with config, outputs, metrics; git commit and dirty flag recorded; runs refuse a dirty tree | Every report number traces to a run folder. |
 | Storage and sharing | Git for code; Shared Drive (rclone) for the snapshot, corpus, eval sets and run folders | `data/` and `results/` are gitignored. |
@@ -1097,6 +1111,18 @@ research-integrity rules), so scheduled checks use the dev set and its baselines
 | Doc/data mismatch (the version problem itself) | conflict-question accuracy, C4's use of SQL | keep conflict questions in the dev canary set and track them separately |
 | Prompt edits | any of the above | versioning rules above; no unversioned edits |
 
+#### Model updates and fine-tuning
+
+We do not fine-tune. The model runs through a Claude seat with no fine-tuning access (D20), and
+our labelled data (132 questions, 78 reference-mapping rows) is too small to train on without
+touching the test split. A model update is treated like a prompt change: record the new model
+id, re-run the dev set against the baselines above, and re-run every condition before comparing,
+never switching mid-comparison (section 4.1). If labelled data grows, the first candidate is the
+retriever's embedding model, fine-tuned on question-to-gold-section pairs from dev questions and
+reviewed answers and checked on dev recall@5 and MRR (baseline 0.754 / 0.649, D21). The second
+is the conflict classifier of section 3.3, trained on approved decision cards and generated
+conflicts.
+
 #### Human review
 
 - Sample weekly: low-support or abstained answers, any C4 answer that cites no document, and any
@@ -1107,6 +1133,12 @@ research-integrity rules), so scheduled checks use the dev set and its baselines
 - P2: a spec the verifier rejects goes back to the proposer once, and to `needs_human` if it
   is still rejected or the data can't settle it (D25). `verified` specs get no human review in
   this design, so review every `needs_human` card and a sample of `verified` specs.
+- **Feedback loop.** Reviewed failures and approved or rejected decision cards feed the *next*
+  version of the evaluation set and reference mapping, not edits to the current one: a new dev
+  question or acceptable alternative is added under a new version with a decision-log entry, and
+  test gold answers are never changed to match outputs. Approved card rules are logged with their
+  preview so a later Silver build can reuse them. A store that reuses past decisions
+  automatically was planned and not built.
 
 #### Limits of this plan
 
