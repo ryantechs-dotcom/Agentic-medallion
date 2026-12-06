@@ -1161,8 +1161,9 @@ entry.
   the owner of any shared file it touches (the contributor guide, `CLAUDE.md`, "Working together").
 - **Decision log.** Every methodological choice is a numbered entry in `docs/DECISIONS.md`, marked
   PROPOSED until its owner accepts it. Some entries were merged before their owner's review so work
-  could continue, with the review following: D26 has since been DECIDED, and D27 (the Problem 1
-  test results) is still PROPOSED pending its owner's review.
+  could continue, with the review following. D26 and D27 (the Problem 1 test results) were both
+  DECIDED by Ryan on 2026-12-05 for the deadline; D27 was merged with admin rights without its
+  owner Nikhil's review, and he can amend it in a follow-up entry.
 - **Research integrity.** Evaluation sets and reference mappings are built before the system they
   score, gold answers are never edited to match outputs, test splits are used only for final runs,
   and report numbers come only from run folders (contributor guide).

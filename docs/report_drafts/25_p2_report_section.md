@@ -6,7 +6,8 @@
      tools.py, agents.py, scoring.py, prompts/) and PR #33 (decision cards, merged).
      2026-12-03 (Ryan, task 29 peer review): D24 is DECIDED and the reference mapping is frozen
      (v2, PR #40), so its counts are quoted; primary metric and win rule from D29; added
-     Limitations. D25-D26 are still PROPOSED. -->
+     Limitations. 2026-12-05: D25 and D26 are DECIDED (Ryan, after the dev runs), and the
+     Results section was added from results/2026-12-05_p2_test_summary/. -->
 
 # Problem 2: schema mapping, single agent versus multi-agent
 

@@ -10,7 +10,8 @@
      Number check done 2026-12-01 (Jack, PR #25 comment): p1_results_table.py,
      p1_faithfulness.py and --score-hand-check re-run from the Drive run folders reproduce the
      tables above exactly.
-     D24-D27 are still PROPOSED (not yet confirmed by their owners' reviews). -->
+     2026-12-05: D24-D27 are all DECIDED in docs/DECISIONS.md (D27 by Ryan on 2026-12-05,
+     merged with admin rights for the deadline without Nikhil's review). -->
 
 # Problem 1: Does retrieval help documentation Q&A?
 
@@ -154,5 +155,6 @@ reflect the team's reading of the docs (an acceptable-alternative judgment appli
 
 - Numbers reproduced from the run folders by re-running the scripts (Jack, PR #25); this does
   not re-judge any answer.
-- D24-D27 are still labelled PROPOSED.
+- D24-D27 are DECIDED (2026-12-05; D27 decided by Ryan without Nikhil's review, see its
+  status line in docs/DECISIONS.md).
 - Word budget and figures to be set when #27 compiles the report.
