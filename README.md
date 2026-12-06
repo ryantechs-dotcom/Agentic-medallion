@@ -91,21 +91,33 @@ python scripts/judge_p1.py results/<run folder>                      # accuracy 
 ```
 python scripts/p1_results_table.py # results/<date>_p1_test_summary/: mean (min-max) per condition
 python scripts/p1_faithfulness.py  # results/<date>_p1_test_faithfulness/: hallucination, citations
+python scripts/p1_paired_tests.py  # results/<date>_p1_paired_tests/: paired intervals between conditions
+python scripts/p1_failure_table.py # results/<date>_p1_failure_table/: questions each condition gets wrong
 ```
-Both read the run folders and refuse mixed commits, dirty trees or incomplete runs; every
-reported number comes from their `table.md`.
+All read the run folders and refuse mixed commits, dirty trees or incomplete runs; every
+reported number comes from their `table.md`. The repeats measure run-to-run noise on the same
+questions; `p1_paired_tests.py` measures how far a gap could move with different questions.
 
 ## Running Problem 2
 One config for both architectures, `configs/p2.yaml`. Real runs need the frozen ground truth
-(`eval/p2/p2_ground_truth.csv`, D16), a clean tree, and `--confirm-test` for the test split.
+(`eval/p2/p2_ground_truth.csv`, D16), a clean tree, a logged-in Claude Code seat (as for Problem
+1), and `--confirm-test` for the test split. Run folders are written to
+`results/<date>_p2_<arch>_<split>_r<repeat>/`.
 ```
 python -m medrag_p2.run --arch multi --split dev --backend fake   # dry run, no model calls
-python -m medrag_p2.run --arch single --split dev --repeat 1      # real run (needs the freeze)
-python -m medrag_p2.run --arch multi --split dev --resume         # redo failed tables
-python scripts/p2_results_table.py --split test                   # final table from run folders
-python -m medrag_p2.decision_card --mock                          # decision-card demo (task 19)
+python -m medrag_p2.run --arch single --split dev --repeat 1      # dev run (real)
+python -m medrag_p2.run --arch single --split test --repeat 1 --confirm-test   # final run
+python -m medrag_p2.run --arch multi --split test --repeat 1 --confirm-test    # repeat 1..3, both archs
+python -m medrag_p2.run --arch multi --split test --repeat 2 --confirm-test --resume   # finish a stopped run
+python scripts/p2_results_table.py --split test        # -> results/<date>_p2_test_summary/
+python scripts/p2_verdict.py results/<date>_p2_test_summary   # the D29 win rule -> verdict.json
+python scripts/p2_failure_table.py --split test       # -> results/<date>_p2_failure_table/
+python -m medrag_p2.decision_card --run results/<multi run folder>   # card for a needs_human spec
+python -m medrag_p2.decision_card --mock                          # labelled mock, no run needed
 ```
-Details: `src/medrag_p2/CLAUDE.md`, `docs/DECISIONS.md` D24-D26.
+The table and the verdict come only from the run folders, so they can be regenerated from a copy
+of Drive `04_results/p2/`. The win rule (strict F1) is D29 and the base prompt is D30; the agent
+design and step budgets are D25 and D26 (`docs/DECISIONS.md`). More: `src/medrag_p2/CLAUDE.md`.
 
 ## Exploration (EDA)
 `python scripts/profile_tables.py` writes a column profile of every Bronze table to
