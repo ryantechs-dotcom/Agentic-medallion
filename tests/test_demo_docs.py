@@ -124,3 +124,15 @@ def test_build_index_no_chunks(config):
 def test_omop_target_records_missing_corpus(config):
     cfg = {**config, "paths": {**config["paths"], "corpus_file": "no/such/corpus.jsonl"}}
     assert docs.omop_target_records(cfg) == []
+
+
+def test_corrupt_pdf_is_skipped_with_message():
+    pytest.importorskip("pypdf")
+    records, message = docs.records_from_upload("bad.pdf", b"%PDF-1.4 garbage")
+    assert records == []
+    assert message.startswith("could not read bad.pdf: ")
+
+
+def test_unsupported_suffix_is_skipped():
+    assert docs.records_from_upload("manual.docx", b"PK\x03\x04") == (
+        [], "unsupported file type: manual.docx (use .md, .txt or .pdf)")

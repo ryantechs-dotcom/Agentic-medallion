@@ -16,6 +16,7 @@ from medrag.corpus.chunking import load_records, n_tokens, split_lines
 from medrag.corpus.loaders import squash
 from medrag.retrieval import build_retriever
 
+SUPPORTED = (".md", ".txt", ".pdf")
 HEADING = re.compile(r"^#{1,6}\s+(.*\S)\s*$")
 
 
@@ -47,7 +48,7 @@ def _markdown_sections(name: str, text: str) -> list[tuple[str, str]]:
 
 
 def _pdf_pages(data: bytes) -> list[str]:
-    from pypdf import PdfReader      # lazy: CI and non-PDF use do not need pypdf
+    from pypdf import PdfReader  # lazy: CI and non-PDF use do not need pypdf
 
     reader = PdfReader(io.BytesIO(data))
     return [page.extract_text() or "" for page in reader.pages]
@@ -56,9 +57,16 @@ def _pdf_pages(data: bytes) -> list[str]:
 def records_from_upload(name: str, data: bytes) -> tuple[list[dict], str | None]:
     """Parse one uploaded file into corpus records plus an optional skip message."""
     suffix = Path(name).suffix.lower()
+    if suffix not in SUPPORTED:
+        return [], f"unsupported file type: {name} (use .md, .txt or .pdf)"
     pairs: list[tuple[str, str]] = []
     if suffix == ".pdf":
-        for number, page in enumerate(_pdf_pages(data), 1):
+        try:
+            pages = _pdf_pages(data)
+        except Exception as exc:  # pypdf raises many types on corrupt or encrypted files
+            reason = (str(exc).splitlines() or [type(exc).__name__])[0][:80]
+            return [], f"could not read {name}: {reason}"
+        for number, page in enumerate(pages, 1):
             body = _clean(page)
             if body:
                 pairs.append((f"page {number}", f"{name} page {number}\n{body}"))
@@ -72,7 +80,7 @@ def records_from_upload(name: str, data: bytes) -> tuple[list[dict], str | None]
     records = []
     for order, (section, body) in enumerate(pairs):
         seen[section] = seen.get(section, 0) + 1
-        if seen[section] > 1:             # repeated heading: keep record ids unique
+        if seen[section] > 1:  # repeated heading: keep record ids unique
             section = f"{section} ({seen[section]})"
         records.append(_record(name, section, body, order))
     if not records:
