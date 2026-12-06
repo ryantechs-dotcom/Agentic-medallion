@@ -79,5 +79,5 @@ research-integrity rules), so scheduled checks use the dev set and its baselines
 
 It is a design. We did not run it on a schedule or tune the thresholds, and the baselines come
 from one commit and three repeats of one model, so they measure sampling noise only. The
-citation-support check used one model that was not validated against humans. P2 baselines
-remain open until the P2 runs exist.
+citation-support check used one model that was not validated against humans. The P2
+baselines come from the three test runs of each architecture (`2026-12-05_p2_test_summary`).

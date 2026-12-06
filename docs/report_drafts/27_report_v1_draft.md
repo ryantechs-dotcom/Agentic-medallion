@@ -1093,8 +1093,8 @@ research-integrity rules), so scheduled checks use the dev set and its baselines
 
 It is a design. We did not run it on a schedule or tune the thresholds, and the baselines come
 from one commit and three repeats of one model, so they measure sampling noise only. The
-citation-support check used one model that was not validated against humans. P2 baselines
-remain open until the P2 runs exist.
+citation-support check used one model that was not validated against humans. The P2
+baselines come from the three test runs of each architecture (`2026-12-05_p2_test_summary`).
 
 
 ## 5. Source Code
@@ -1204,7 +1204,9 @@ on strict F1 (0.710 against 0.667, D29) at less than half the model calls; its v
 conflict classification (D28) and note it as future work.
 
 **Limitations.** The test sets are small: 55 questions in Problem 1 (8 unanswerable) and 35 columns
-in Problem 2. The repeats measure run-to-run noise only, and we run no significance test. One model
+in Problem 2. In Problem 1 the conditions are compared with paired tests over the 47 answerable
+questions (Table 4); in Problem 2 the repeats measure run-to-run noise only, and we run no
+significance test. One model
 generates the answers, judges them and plans the data checks. The judge was validated on 30 items
 by one annotator, and the citation-support checker was not validated against human labels. The demo
 data covers 100 patients, so distribution checks are weak. The OMOP conversion is one team's
