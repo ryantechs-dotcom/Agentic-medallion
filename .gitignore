@@ -33,3 +33,6 @@ logs/
 .claude/settings.local.json
 *.egg-info/
 .pytest_cache/
+
+# Demo workspaces (outside OneDrive in real use; D3)
+demo-workspace/
