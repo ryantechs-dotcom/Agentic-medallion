@@ -50,7 +50,8 @@ def render_replay() -> None:
     metrics = state.run_metrics()
     accuracy = replay.replay_accuracy(questions)
     recorded = metrics["answerable"]["accuracy"] if metrics else None
-    st.caption(f"Answerable accuracy of this replay: {accuracy:.3f}"
+    shown_accuracy = "n/a" if accuracy is None else f"{accuracy:.3f}"
+    st.caption(f"Answerable accuracy of this replay: {shown_accuracy}"
                + (f" (run metrics.json: {recorded:.3f})" if recorded is not None else ""))
     only_bad = st.checkbox("Show wrong / abstained only")
     shown = [q for q in questions if not only_bad or q["verdict"] != "correct"
@@ -82,10 +83,10 @@ def render_live(ws) -> None:
         st.info("Build the index to search the manuals and ask questions. For your own files, "
                 "upload manuals on page 1 and press 'Parse manuals' first.")
         return
-    st.caption(f"Index ready: {st.session_state['n_chunks']} chunks from "
-               f"{len(st.session_state['indexed_docs'])} documents.")
-    if st.session_state.get("index_note"):
-        st.caption(st.session_state["index_note"])
+    st.caption(f"Index ready: {st.session_state[state.N_CHUNKS]} chunks from "
+               f"{len(st.session_state[state.INDEXED_DOCS])} documents.")
+    if st.session_state.get(state.INDEX_NOTE):
+        st.caption(st.session_state[state.INDEX_NOTE])
     config = state.ask_config()
     query = st.text_input("Search the manuals")
     if query.strip():
@@ -98,9 +99,9 @@ def render_live(ws) -> None:
         backend, settings = state.backend_for("ask")
         with st.spinner("Asking..."):
             result = pipeline.ask(question.strip(), ws, retriever, config, backend, settings)
-        st.session_state["last_ask"] = result
-    if "last_ask" in st.session_state:
-        show_result(st.session_state["last_ask"])
+        st.session_state[state.LAST_ASK] = result
+    if state.LAST_ASK in st.session_state:
+        show_result(st.session_state[state.LAST_ASK])
         st.caption(backends.RESULTS_CAVEAT)
 
 

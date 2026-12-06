@@ -63,9 +63,8 @@ def test_replay_ask_shape(fake_results):
     questions = replay.replay_questions(results, config)
     assert [q["qid"] for q in questions] == ["Q1", "Q2"]
     shown = replay.replay_ask(questions[0]["output"] | {"gold_answer": "G1"})
-    for key in ("passages", "sql", "answer", "citations", "abstained", "gold_answer", "verdict",
-                "usage", "latency_s", "error"):
-        assert key in replay.replay_ask(questions[0]["output"])
+    assert {"passages", "sql", "answer", "citations", "abstained", "gold_answer", "verdict",
+            "usage", "latency_s", "error"} <= set(shown)
     assert shown["sql"] == [{"query": "SELECT 1", "result": None, "summary": "1 row"}]
     assert shown["passages"] == [{"id": "d#s", "doc": "d", "section": "s", "text": "body"}]
     full = replay.replay_ask({**questions[0]["output"], "gold_answer": "G1",
@@ -79,6 +78,27 @@ def test_replay_questions_join(fake_results):
     assert first["question"] == "q1?" and first["verdict"] == "correct"
     assert first["gold_answer"] == "G1" and first["output"]["answer"] == "A1"
     assert replay.replay_accuracy(replay.replay_questions(results, config)) == 0.5
+
+
+def test_replay_ask_tolerates_malformed_tool_calls():
+    calls = [{"tool": "run_sql", "input": {"sql": "SELECT 2"}},
+             {"tool": "run_sql", "input": {}, "output_summary": "no sql"},
+             {"tool": "run_sql"}]
+    shown = replay.replay_ask({"tool_calls": calls})
+    assert shown["sql"] == [{"query": "SELECT 2", "result": None, "summary": ""}]
+
+
+def question(qtype, verdict, error=None):
+    return {"qtype": qtype, "verdict": verdict, "output": {"error": error}}
+
+
+def test_replay_accuracy_matches_answer_metrics_denominator():
+    questions = [question("single", "correct"), question("single", "incorrect"),
+                 question("single", None), question("single", "correct", error="timeout"),
+                 question("unanswerable", "correct")]
+    assert replay.replay_accuracy(questions) == 0.5
+    assert replay.replay_accuracy([question("single", None)]) is None
+    assert replay.replay_accuracy([]) is None
 
 
 def test_available_false_when_missing(tmp_path):
@@ -122,8 +142,9 @@ def real_run(key):
 def test_replay_p1_matches_saved_metrics():
     run = real_run("ask")
     config = load_config("c4_rag_verify")
-    if not (PROJECT_ROOT / config["paths"]["eval_file"]).is_file():
-        pytest.skip("frozen eval file not present")
+    eval_file = PROJECT_ROOT / config["paths"]["eval_file"]
+    if not eval_file.is_file():
+        pytest.skip(f"frozen eval file {eval_file} not present")
     saved = json.loads((run / "metrics.json").read_text(encoding="utf-8"))
     questions = replay.replay_questions(PROJECT_ROOT / "results", config)
     answerable = [q for q in questions if q["qtype"] != "unanswerable"]
@@ -132,7 +153,9 @@ def test_replay_p1_matches_saved_metrics():
 
 
 def test_replay_p2_matches_saved_metrics():
-    from medrag_p2.run import doc_sections, load_ground_truth, read_jsonl, sql_checker
+    from medrag.config import db_path
+    from medrag.evaluation.runner import read_jsonl
+    from medrag_p2.run import doc_sections, load_ground_truth, sql_checker
     from medrag_p2.scoring import score_run
 
     run = real_run("map")
@@ -140,13 +163,12 @@ def test_replay_p2_matches_saved_metrics():
     try:
         gt_rows, _ = load_ground_truth(config["p2"], real=True)
     except (PermissionError, FileNotFoundError):
-        pytest.skip("frozen P2 ground truth not present")
+        pytest.skip(f"frozen P2 ground truth {config['p2']['ground_truth']} not readable")
     sections = doc_sections(config)
     if not sections:
-        pytest.skip("corpus not present")
-    from medrag.config import db_path
+        pytest.skip(f"corpus {config['paths']['corpus_file']} not present")
     if not db_path().exists():
-        pytest.skip("data snapshot not present (sql_ok needs it)")
+        pytest.skip(f"data snapshot {db_path()} not present (the SQL check needs it)")
     saved = json.loads((run / "metrics.json").read_text(encoding="utf-8"))
     test_rows = [r for r in gt_rows if r["split"] == "test"]
     metrics = score_run(read_jsonl(run / "outputs.jsonl"), test_rows, sections,

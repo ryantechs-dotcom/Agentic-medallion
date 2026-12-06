@@ -9,20 +9,14 @@ precision also counts) or `wrong`.
 from __future__ import annotations
 
 import copy
-import json
 from pathlib import Path
 
-from medrag.evaluation.runner import load_eval_rows
+from medrag.evaluation.runner import load_eval_rows, read_jsonl
 from medrag_p2.scoring import gold_index, target_of
 
 REPLAY_RUNS = {"ask": "2026-11-27_p1_c4_rag_verify_test_r1",
                "map": "2026-12-05_p2_single_test_r1"}
 GRADES = ("gold", "alternative", "wrong")
-
-
-def read_jsonl(path: Path) -> list[dict]:
-    with path.open(encoding="utf-8") as fh:
-        return [json.loads(line) for line in fh if line.strip()]
 
 
 def available(results_dir: Path) -> dict[str, bool]:
@@ -56,8 +50,10 @@ def replay_ask(row: dict) -> dict:
     a text summary of each SQL result, so `sql` items carry `result: None` and a `summary`.
     """
     output = row.get("output", row)
-    sql = [{"query": call["input"]["sql"], "result": None, "summary": call["output_summary"]}
-           for call in output.get("tool_calls", []) if call["tool"] == "run_sql"]
+    sql = [{"query": call["input"]["sql"], "result": None,
+            "summary": call.get("output_summary") or ""}
+           for call in output.get("tool_calls", [])
+           if call.get("tool") == "run_sql" and (call.get("input") or {}).get("sql")]
     passages = [{"id": chunk["chunk_id"], "doc": chunk["doc"], "section": chunk["section"],
                  "text": chunk.get("text", "")} for chunk in output.get("retrieved", [])]
     return {"passages": passages, "sql": sql, "answer": output.get("answer"),
@@ -90,7 +86,14 @@ def replay_tables(results_dir: Path, gt_rows: list[dict]) -> dict[str, dict]:
     return tables
 
 
-def replay_accuracy(questions: list[dict]) -> float:
-    """Share of answerable questions (qtype other than unanswerable) judged correct."""
-    answerable = [q for q in questions if q["qtype"] != "unanswerable"]
-    return sum(q["verdict"] == "correct" for q in answerable) / len(answerable)
+def replay_accuracy(questions: list[dict]) -> float | None:
+    """Share of judged answerable questions with verdict `correct`; None if none is judged.
+
+    Same denominator as `medrag.evaluation.metrics.answer_metrics`: questions whose output has
+    an error, or that have no verdict, are left out.
+    """
+    judged = [q for q in questions if q["qtype"] != "unanswerable"
+              and q["output"].get("error") is None and q["verdict"] is not None]
+    if not judged:
+        return None
+    return sum(q["verdict"] == "correct" for q in judged) / len(judged)

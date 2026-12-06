@@ -76,10 +76,10 @@ def render() -> None:
         path = path.strip().strip("\"'").strip()
         if st.button("Open database") and path:
             open_database(path)
-    st.checkbox("Add the OMOP target spec to the search index", key="include_omop",
+    st.checkbox("Add the OMOP target spec to the search index", key=state.INCLUDE_OMOP,
                 value=st.session_state.get(state.USE_OMOP, False))
     # widget state is dropped on other pages, so keep a plain copy for the index
-    st.session_state[state.USE_OMOP] = st.session_state.get("include_omop", False)
+    st.session_state[state.USE_OMOP] = st.session_state.get(state.INCLUDE_OMOP, False)
     for message in st.session_state.get(state.MANUAL_SKIPS, []):
         st.warning(message)
     ws = state.get_workspace()

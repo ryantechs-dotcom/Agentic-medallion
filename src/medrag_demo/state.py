@@ -15,8 +15,11 @@ from medrag_demo import backends, docs, replay, workspace
 from medrag_demo.workspace import Workspace
 
 OFFLINE = "offline"
-# Session-state keys. Widget keys (model_choice, ollama_model, include_omop) only survive on the
-# pages that render them, so values other pages need are copied to plain keys below.
+# Session-state keys. Widget keys only survive on the pages that render them, so values other
+# pages need are copied to plain keys (INCLUDE_OMOP -> USE_OMOP).
+MODEL_CHOICE = "model_choice"
+OLLAMA_MODEL = "ollama_model"
+INCLUDE_OMOP = "include_omop"
 WORKSPACE = "workspace"
 RETRIEVER = "retriever"
 USE_OMOP = "use_omop"
@@ -26,8 +29,12 @@ SPECS = "specs"
 MAP_RESULT = "map_result"
 SPEC_TOKEN = "spec_token"
 REVIEWS = "reviews"
-DERIVED_KEYS = (RETRIEVER, "index_note", "n_chunks", "indexed_docs", "last_ask", MAP_RESULT,
-                SPECS, SPEC_TOKEN, REVIEWS, MANUAL_RECORDS, MANUAL_SKIPS)
+INDEX_NOTE = "index_note"
+N_CHUNKS = "n_chunks"
+INDEXED_DOCS = "indexed_docs"
+LAST_ASK = "last_ask"
+DERIVED_KEYS = (RETRIEVER, INDEX_NOTE, N_CHUNKS, INDEXED_DOCS, LAST_ASK, MAP_RESULT, SPECS,
+                SPEC_TOKEN, REVIEWS, MANUAL_RECORDS, MANUAL_SKIPS)
 REVIEW_WIDGET_PREFIXES = ("rule_", "ok_", "no_")
 SAMPLE_LABEL = "Use sample (MIMIC-IV demo v1.0)"
 
@@ -73,6 +80,9 @@ def clear_review_widgets() -> None:
 
 def set_specs(specs: list[dict], token: str, reset: bool = False) -> None:
     """Store the specs page 4 reviews; new specs (or `reset`) drop old review outcomes."""
+    stored = st.session_state.get(SPEC_TOKEN, "")
+    if not reset and specs is st.session_state.get(SPECS) and stored.startswith(f"{token}:"):
+        return  # the same specs object on a rerun: nothing changed, skip re-hashing
     digest = hashlib.sha256(json.dumps(specs, sort_keys=True, default=str).encode())
     new_token = f"{token}:{digest.hexdigest()}"
     if reset or st.session_state.get(SPEC_TOKEN) != new_token:
@@ -153,22 +163,22 @@ def _ollama_models() -> list[str]:
 
 def current_model() -> tuple[str, str | None]:
     """The sidebar choice from session state; defaults to offline outside the full app."""
-    return (st.session_state.get("model_choice", OFFLINE),
-            st.session_state.get("ollama_model"))
+    return (st.session_state.get(MODEL_CHOICE, OFFLINE),
+            st.session_state.get(OLLAMA_MODEL))
 
 
 def model_picker() -> tuple[str, str | None]:
     """Sidebar radio over MODEL_CHOICES plus an Ollama model select (hidden if none)."""
     installed = _ollama_models()
     choices = [c for c in backends.MODEL_CHOICES if c != "ollama" or installed]
-    if st.session_state.get("model_choice") not in choices:
-        st.session_state["model_choice"] = OFFLINE
-    choice = st.radio("Model", choices, key="model_choice",
+    if st.session_state.get(MODEL_CHOICE) not in choices:
+        st.session_state[MODEL_CHOICE] = OFFLINE
+    choice = st.radio("Model", choices, key=MODEL_CHOICE,
                       help="offline = replay on the sample, scripted stand-in on your files")
     ollama_model = None
     if installed:
         if choice == "ollama":
-            ollama_model = st.selectbox("Ollama model", installed, key="ollama_model")
+            ollama_model = st.selectbox("Ollama model", installed, key=OLLAMA_MODEL)
     else:
         st.caption("Ollama is disabled: no local models found (is `ollama serve` running?).")
     return choice, ollama_model
@@ -228,9 +238,9 @@ def build_index(ws: Workspace) -> tuple[object, str | None]:
         note = (f"Hybrid index unavailable ({type(exc).__name__}); using BM25 keyword "
                 "search only.")
     st.session_state[RETRIEVER] = retriever
-    st.session_state["index_note"] = note
-    st.session_state["n_chunks"] = len(chunks)
-    st.session_state["indexed_docs"] = sorted({c["doc"] for c in chunks})
+    st.session_state[INDEX_NOTE] = note
+    st.session_state[N_CHUNKS] = len(chunks)
+    st.session_state[INDEXED_DOCS] = sorted({c["doc"] for c in chunks})
     return retriever, note
 
 
