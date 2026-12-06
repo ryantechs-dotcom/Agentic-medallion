@@ -9,7 +9,8 @@
      comes from results/2026-12-05_p2_failure_table/ (table.md, failures.csv; built by
      scripts/p2_failure_table.py at commit aaed81e from the 6 P2 test runs at dde48b2;
      Drive 04_results/p2/2026-12-05_p2_failure_table/). Gold-row notes (P2-0nn) are from
-     eval/p2/p2_ground_truth.csv. -->
+     eval/p2/p2_ground_truth.csv. First-round verifier rates in pattern 6 are from
+     results/2026-12-05_p2_test_summary/table.md (Drive 04_results/p2/). -->
 
 # Embeddings and output inspection
 
@@ -146,7 +147,11 @@ that recur in all 3 repeats.
 6. **What the verifier flags.** The multi-agent pipeline left 0.224 (0.083–0.375) of its wrong
    final specs `needs_human`, and 0.118 (0.114–0.128) of its right ones. Wrong specs are
    flagged at about twice the rate of right ones, but most of them pass as `verified`, so a
-   decision card shows the reviewer a mix of right and wrong specs.
+   decision card shows the reviewer a mix of right and wrong specs. These shares are on the
+   verifier's final specs; the report's section 3.2 and conclusion give the first-round figures
+   (`verifier_catch_rate` 0.248 (0.154–0.375) of the proposer's wrong first-round specs rejected
+   or sent to a human, `verifier_false_alarm_rate` 0.132 (0.114–0.170) of its right ones, from
+   `results/2026-12-05_p2_test_summary/`), so the two pairs measure different things.
 
 ## P2 limitations
 
