@@ -80,7 +80,9 @@ def test_card_impact_block_lists_the_default_rule_effect():
     block = text.split("Impact if the default is approved:\n", 1)[1].split("\n\n", 1)[0]
     assert block.splitlines() == ["  Rule applied to 100 rows (0 unmapped, 0 null source):",
                                   "         M x 57   -> 8532",
-                                  "         F x 43   -> 8507"]
+                                  "         F x 43   -> 8507",
+                                  "  (This is what the rule changes. It does not test the "
+                                  "verifier's concern above.)"]
 
 
 def test_card_impact_block_says_when_the_default_cannot_run():
@@ -366,3 +368,143 @@ def test_cli_on_a_multi_agent_run_folder(cli, tmp_path, capsys):
     assert decision["applied"]["counts"] == {"8507": 57, "8532": 43}
     assert json.loads(json.dumps(decision)) == decision
     assert (folder / decision["preview_csv"]).exists()
+
+
+# ---- SQL-expression rules (real cards: the proposer's rules are usually SQL, not mappings)
+def times_db():
+    con = duckdb.connect()
+    con.execute("CREATE SCHEMA s")
+    con.execute("CREATE TABLE s.t AS SELECT * FROM (VALUES "
+                "(TIMESTAMP '2100-01-01 10:00', TIMESTAMP '2100-01-02 10:00'), "
+                "(TIMESTAMP '2100-01-05 10:00', TIMESTAMP '2100-01-04 10:00'), "
+                "(TIMESTAMP '2100-01-06 10:00', NULL)) v(starttime, stoptime)")
+    return con
+
+
+def times_spec():
+    return {"source_schema": "s", "source_table": "t", "source_column": "stoptime"}
+
+
+@pytest.mark.parametrize("rule", [
+    "COALESCE(stoptime, starttime)", "CAST(stoptime AS DATE).",
+    "CASE WHEN stoptime < starttime THEN starttime ELSE stoptime END",
+    "TRY_CAST(stoptime AS VARCHAR)"])
+def test_sql_expression_over_the_tables_own_columns_is_accepted(rule):
+    columns = {"starttime", "stoptime"}
+    assert dc.sql_expression(rule, "stoptime", columns) == rule.rstrip(".")
+
+
+@pytest.mark.parametrize("rule", [
+    "COALESCE(stoptime, starttime). The 14 nulls fall back to starttime.",   # prose after it
+    "stoptime; DROP TABLE t", "(SELECT 1)", "omop_demo_v0_9.person.gender_concept_id",
+    "COALESCE(stoptime, other_table)", 'COALESCE("stoptime", starttime)', "starttime",
+    "stoptime -- comment", "trim and lower-case"])
+def test_other_rules_fail_the_allowlist(rule):
+    assert dc.sql_expression(rule, "stoptime", {"starttime", "stoptime"}) is None
+
+
+# A comment opener makes the engine skip text that the allowlist reads as a 'string', so a
+# sub-query on another table hid inside it; unbalanced parentheses close the wrapping CAST.
+@pytest.mark.parametrize("rule", [
+    "COALESCE(CAST(stoptime AS VARCHAR) /* ' */, (SELECT x FROM s.secret)::VARCHAR --'\n )",
+    "COALESCE(CAST(stoptime AS VARCHAR) --'\n, (SELECT x FROM s.secret)::VARCHAR --'\n )",
+    "stoptime--starttime", "stoptime /* starttime */",
+    "stoptime) AS VARCHAR) AS starttime, CAST((stoptime", "COALESCE(stoptime, starttime",
+    "COALESCE(CAST(stoptime AS VARCHAR), e'x')"])
+def test_comments_and_unbalanced_parentheses_fail_the_allowlist(rule):
+    columns = {"starttime", "stoptime", "e"}            # `e` would make e'...' an escape string
+    assert dc.sql_expression(rule, "stoptime", columns) is None
+
+
+def test_comment_cannot_smuggle_a_query_on_another_table():
+    con = times_db()
+    con.execute("CREATE TABLE s.secret AS SELECT 42 AS x")
+    rule = "COALESCE(CAST(stoptime AS VARCHAR) /* ' */, (SELECT x FROM s.secret)::VARCHAR --'\n )"
+    applied = dc.apply_rule(con, times_spec(), rule)
+    assert applied["executable"] is False
+    assert "42" not in json.dumps(applied)
+
+
+def test_spaced_minus_signs_and_comment_text_in_a_string_still_run():
+    rule = "COALESCE(CAST(stoptime AS VARCHAR), '-- /* none */')"
+    assert dc.sql_expression(rule, "stoptime", {"starttime", "stoptime"}) == rule
+    assert dc.sql_expression("stoptime - - 1", "stoptime", {"stoptime"}) == "stoptime - - 1"
+    typed = "COALESCE(stoptime, TIMESTAMP'2100-01-01')"
+    assert dc.sql_expression(typed, "stoptime", {"stoptime"}) == typed
+
+
+def test_expression_rule_reports_changed_null_and_preview_rows():
+    rule = "CASE WHEN stoptime IS NULL OR stoptime < starttime THEN starttime ELSE stoptime END"
+    applied = dc.apply_rule(times_db(), times_spec(), rule)
+    assert applied["executable"] and applied["kind"] == "expression"
+    assert applied["n_rows"] == 3 and applied["n_null_source"] == 1
+    assert applied["n_changed"] == 2 and applied["n_null_result"] == 0   # inverted + null row
+    assert len(applied["rows"]) == 2
+    assert "2 change from the source value" in dc.summarize(applied)
+
+
+def test_expression_that_does_not_run_is_not_executable():
+    applied = dc.apply_rule(times_db(), times_spec(), "CAST(stoptime AS INTEGER)")
+    assert applied["executable"] is False and "does not run" in applied["reason"]
+
+
+def test_expression_rule_can_be_approved_and_logged():
+    row = dc.mock_row()
+    card = dc.build_card(row, "patients.gender")
+    card["spec"] = dict(card["spec"], source_schema="s", source_table="t",
+                        source_column="stoptime", transform_rule="COALESCE(stoptime, starttime)")
+    applied = dc.apply_rule(times_db(), card["spec"], "COALESCE(stoptime, starttime)")
+    decision = dc.decide(card, "approve", "jack", applied=applied,
+                         git={"git_commit": "x", "git_dirty": False})
+    assert decision["status"] == "verified" and decision["applied"]["kind"] == "expression"
+    assert decision["applied"]["n_changed"] == 1
+
+
+def two_specs_one_column_row():
+    """`stoptime` and `stoptime#2`: two specs on one source column, as in the real runs."""
+    def spec(sid, target, rule):
+        return {"spec_id": sid, "source_schema": "s", "source_table": "t",
+                "source_column": "stoptime", "target_table": "drug_exposure",
+                "target_field": target, "mapping_type": "transform", "target_type": None,
+                "transform_rule": rule, "evidence": [], "confidence": 0.7,
+                "status": "needs_human", "agent": "multi:proposer"}
+
+    def verdict(sid, target, reason):
+        return {"round": 1, "spec_id": sid, "status": "needs_human", "reason": reason,
+                "spec": {"source_column": "stoptime", "target_table": "drug_exposure",
+                         "target_field": target, "mapping_type": "transform"}}
+    return {"qid": "s.t", "specs": [spec("t.stoptime", "end_date", "CAST(stoptime AS DATE)"),
+                                    spec("t.stoptime#2", "end_datetime", "stoptime")],
+            "initial_specs": [dict(spec("t.stoptime", "end_date", "CAST(stoptime AS DATE)"),
+                                   status="proposed"),
+                              dict(spec("t.stoptime#2", "end_datetime", "stoptime"),
+                                   status="proposed")],
+            "verdicts": [verdict("t.stoptime", "end_date", "about the date"),
+                         verdict("t.stoptime#2", "end_datetime", "about the datetime")]}
+
+
+def test_card_for_the_second_spec_of_a_column_shows_its_own_history():
+    card = dc.build_card(two_specs_one_column_row(), "t.stoptime#2")
+    assert card["first_proposal"]["target_field"] == "end_datetime"
+    assert [v["reason"] for v in card["verdicts"]] == ["about the datetime"]
+    other = dc.build_card(two_specs_one_column_row(), "t.stoptime")
+    assert [v["reason"] for v in other["verdicts"]] == ["about the date"]
+
+
+def test_card_for_a_spec_revised_to_another_target_keeps_the_column_history():
+    row = two_specs_one_column_row()
+    row["specs"] = [dict(row["specs"][1], spec_id="t.stoptime", target_field="end_moved")]
+    row["initial_specs"] = row["initial_specs"][:1]
+    row["verdicts"] = row["verdicts"][:1]
+    card = dc.build_card(row, "t.stoptime")
+    assert card["first_proposal"]["target_field"] == "end_date"
+    assert [v["reason"] for v in card["verdicts"]] == ["about the date"]
+
+
+def test_impact_block_says_it_does_not_test_the_verifiers_concern():
+    card = dc.build_card(dc.mock_row(), "patients.gender")
+    executable = {"executable": True, "rule": "x", "rows": [], "n_rows": 0, "n_unmapped": 0,
+                  "n_null_source": 0, "unmatched_keys": []}
+    assert "does not test the verifier's concern" in dc.render_card(card, executable)
+    refused = {"executable": False, "rule": "x", "reason": "no", "unmatched_keys": []}
+    assert "does not test the verifier's concern" not in dc.render_card(card, refused)
