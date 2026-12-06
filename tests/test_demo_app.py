@@ -10,7 +10,8 @@ pytest.importorskip("streamlit")
 
 from streamlit.testing.v1 import AppTest  # noqa: E402
 
-from medrag_demo import state, workspace  # noqa: E402
+from medrag.config import PROJECT_ROOT, load_config  # noqa: E402
+from medrag_demo import backends, replay, state, workspace  # noqa: E402
 
 DEMO = Path(__file__).resolve().parents[1] / "src" / "medrag_demo"
 TIMEOUT = 60
@@ -20,10 +21,15 @@ def page(name: str) -> AppTest:
     return AppTest.from_file(str(DEMO / "pages" / name), default_timeout=TIMEOUT)
 
 
-def test_app_offline_no_exceptions():
+def test_app_offline_no_exceptions(monkeypatch):
+    calls = []
+    monkeypatch.setattr(backends, "make_client", lambda settings: calls.append(settings))
+    monkeypatch.setattr(backends, "ollama_models", lambda: [])  # never reach a local server
+    state._ollama_models.clear()
     at = AppTest.from_file(str(DEMO / "app.py"), default_timeout=TIMEOUT).run()
     assert not at.exception
     assert not at.error
+    assert calls == []
 
 
 def test_connect_page_upload_tmp_workspace(tmp_path):
@@ -155,3 +161,29 @@ def test_rag_page_shows_skips_before_an_index_exists(tmp_path):
     at.run()
     assert not at.exception
     assert [w.value for w in at.warning] == ["no extractable text in blank.pdf"]
+
+
+def test_sample_replay_pages_2_and_3(snapshot_required):
+    if not all(replay.available(state.results_dir()).values()):
+        pytest.skip("saved replay runs not present")
+    if not (PROJECT_ROOT / load_config("p2")["p2"]["ground_truth"]).is_file():
+        pytest.skip("frozen P2 ground truth not present")
+    at = page("2_rag.py")
+    at.session_state["workspace"] = workspace.sample()
+    at.run()
+    assert not at.exception and not at.error
+    # options are question dicts, so pick one by value (select_index passes its label)
+    second = replay.replay_questions(state.results_dir(), state.ask_config())[1]
+    at.selectbox[0].set_value(second).run()
+    assert not at.exception and not at.error
+    assert any(second["question"] in md.value for md in at.markdown)
+    assert any("Gold answer" in md.value for md in at.markdown)
+    at = page("3_map.py")
+    at.session_state["workspace"] = workspace.sample()
+    at.run()
+    assert not at.exception and not at.error
+    for table in at.selectbox[0].options:
+        at.selectbox[0].select(table).run()
+        assert not at.exception and not at.error
+        assert list(at.dataframe[0].value.columns[:2]) == ["column", "grade"]
+    assert any("metrics.json: strict precision" in c.value for c in at.caption)

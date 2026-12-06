@@ -916,8 +916,11 @@ row per admission or per distinct value, or one value per person). `configs/p2.y
     only for claude-opus-5-5 on MIMIC/OMOP.
   - Uploaded manuals use `source="custom"` and `kind="custom_section"`, outside the corpus
     contract (`docs/contracts.md` section 2 is unchanged). Demo chunks skip contract validation.
-  - The sample's offline mode replays the saved test runs. The replay is tested to reproduce the
-    saved metrics: P1 C4 r1 answerable accuracy and P2 single r1 strict F1 (0.7308).
+  - The sample's offline mode replays the saved test runs. For P1 C4 r1 the test reproduces the
+    run's answerable accuracy. For P2 single r1 the test rescores the saved specs with
+    `medrag_p2.scoring` and reproduces the run's `metrics.json` strict F1 and spec count, and
+    the replay's per-spec grades give the strict (gold) and lenient (gold or alternative) spec
+    counts behind its precision. Page 3 shows each spec as gold / alternative / wrong.
   - No file in `src/medrag`, `src/medrag_p2` or `src/medrag_p3` changed.
 - **Consequences:** the demo reuses the retriever, the C4 verify path, the single agent and the
   decision cards by import. A change to those modules can break the demo, which its tests catch.

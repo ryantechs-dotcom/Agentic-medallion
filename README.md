@@ -22,7 +22,7 @@ scripts/legacy/           the unpinned ingest script that built snapshot v1 (pro
 src/medrag/               project code: corpus, retrieval, verify, generation, evaluation
 src/medrag_p2/            Problem 2 code: schema-mapping agents, prompts, decision cards (Skylar)
 src/medrag_p3/            Bronze column profiler only (Problem 3 was scoped out, D28)
-src/medrag_demo/         demo front end (Streamlit): your data + manuals -> RAG -> mapping -> Silver preview
+src/medrag_demo/          demo front end (Streamlit): your data + manuals -> RAG -> mapping -> Silver preview
 eval/                     evaluation question set (questions_template.csv shows the schema)
 tests/                    pytest; no API key or network needed
 notebooks/                exploration only, never imported by src/
@@ -143,16 +143,17 @@ way condition 4 does it (passages, SQL checks, citations); (3) Map columns: the 
 agent proposes OMOP specs for one table; (4) Review: approve or reject each spec as a decision
 card and preview the Silver rows (Gold is shown only as a proposal).
 
-Model modes (sidebar): **Offline** replays the saved test runs for the sample and uses the fake
-backend for uploads (no model is called); **Claude Code** uses the same `claude_cli` seat backend
+Model modes (sidebar): **Offline** replays the saved test runs for the sample and uses scripted
+stand-ins for uploads (no model is called; mapping gives one unmapped placeholder spec per
+column, to try the review step); **Claude Code** uses the same `claude_cli` seat backend
 as the experiments (it sends data to Anthropic, so the app shows a notice); **Ollama** uses a
 local open-source model, which is not evaluated. The replay needs the run folders
 `results/2026-11-27_p1_c4_rag_verify_test_r1/` and `results/2026-12-05_p2_single_test_r1/`
 (gitignored; copy them from Drive `04_results/`). Workspaces are written to `demo-workspace/`
-next to the data folder, outside OneDrive.
+next to the data dir (set `MEDRAG_DATA_DIR` outside OneDrive, D3).
 
 Limits: uploaded manuals use source `custom`, which is outside the corpus contract; Gold is not
-built; results are only measured for claude-opus-5-5 on MIMIC/OMOP.
+built; the experiments used claude-opus-5-5 on MIMIC/OMOP.
 
 ## Exploration (EDA)
 `python scripts/profile_tables.py` writes a column profile of every Bronze table to
