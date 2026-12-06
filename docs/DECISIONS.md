@@ -903,3 +903,24 @@ row per admission or per distinct value, or one value per person). `configs/p2.y
   for the deadline, with the P2 final runs (task 18), which Ryan runs instead of Nikhil.
 - **Revisit if:** never after the first real run; a later change is a `base_v3` (no edit to a
   version a run has used).
+
+## D-next - Demo front end with an Ollama backend (demo only)
+- **Status:** PROPOSED by Ryan, 2026-12-06. It gets its number when the PR merges (D17).
+- **Context:** the project is future work toward a usable Bronze-to-Silver tool. A Streamlit
+  demo (`src/medrag_demo/`) lets a reader try the pipeline on their own tables and manuals.
+  Some users cannot send data to a cloud model, so the demo also offers a local Ollama model.
+- **Decision:**
+  - Experiments stay Claude-only (D20) and no reported number changes.
+  - The Ollama backend lives only inside `src/medrag_demo` and is not registered in
+    `medrag.generation.llm.BACKENDS`. It is not evaluated; the UI says results were measured
+    only for claude-opus-5-5 on MIMIC/OMOP.
+  - Uploaded manuals use `source="custom"` and `kind="custom_section"`, outside the corpus
+    contract (`docs/contracts.md` section 2 is unchanged). Demo chunks skip contract validation.
+  - The sample's offline mode replays the saved test runs. The replay is tested to reproduce the
+    saved metrics: P1 C4 r1 answerable accuracy and P2 single r1 strict F1 (0.7308).
+  - No file in `src/medrag`, `src/medrag_p2` or `src/medrag_p3` changed.
+- **Consequences:** the demo reuses the retriever, the C4 verify path, the single agent and the
+  decision cards by import. A change to those modules can break the demo, which its tests catch.
+  Nothing from the demo enters the report's results.
+- **Revisit if:** we want to evaluate an open-source model; that needs a new decision with its
+  own pre-set metric and runs.
