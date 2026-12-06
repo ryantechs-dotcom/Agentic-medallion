@@ -519,7 +519,7 @@ Answerable accuracy (n = 47), mean (min-max):
 
 ![Figure 8: P1 answerable accuracy by condition and by question type](figures/p1_answerable_accuracy.png)
 
-*Figure 8. Answerable accuracy on the test split, mean of 3 repeats. Left: all 47 answerable questions, with the min-max range over repeats as a black line. Right: by question type. Colours are the same in both panels. Source: Drive `04_results/p1/2026-11-27_p1_test_summary/summary.json`.*
+*Figure 8. Answerable accuracy on the test split, mean of 3 repeats. Left: all 47 answerable questions, with the min-max range over repeats as a black line. Right: by question type. Colours are the same in both panels. Drawn by `scripts/p1_accuracy_figure.py` from Drive `04_results/p1/2026-11-27_p1_test_summary/summary.json`.*
 
 Compare conditions on the answerable row only. C2 skips the 8 unanswerable questions by design, so its overall accuracy covers 47 questions and the others' cover 55 (including 8 that C1, C3 and C4 all get right). On overall accuracy C3 (0.745) looks close to C2 (0.766); on the same 47 questions C3 is about 3 questions behind (0.702 vs 0.766, which is 33 against 36 of 47).
 
