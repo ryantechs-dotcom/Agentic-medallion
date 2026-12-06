@@ -592,7 +592,7 @@ validated on 30 dev items by one annotator; the model runs inside Claude Code's 
 reflect the team's reading of the docs (an acceptable-alternative judgment applies).
 
 
-<!-- Source: docs/report_drafts/25_p2_report_section.md @ this branch (design only; task 29 fixes) -->
+<!-- Source: docs/report_drafts/25_p2_report_section.md @ this branch (design, task 29 fixes and the P2 test results; the decision-card paragraph here adds the #49 card results) -->
 
 ### 3.2 Problem 2: schema mapping, single agent versus multi-agent
 
@@ -865,8 +865,8 @@ before the test runs (D25, D26); no setting changed after them.
 
 We planned a third comparison, a classifier that labels a conflict between documentation and data
 by type (a fine-tuned DistilBERT against a few-shot LLM), and cut it. It was optional in the
-project plan, and with Problem 2 still waiting on its ground-truth freeze, the remaining time went
-there. We also had too little to train on: the only labelled conflicts are the 23 Problem 1
+project plan, and when we cut it on Dec 2 the Problem 2 reference mapping had not yet been frozen
+(it was frozen on Dec 3, D24), so the remaining time went there. We also had too little to train on: the only labelled conflicts are the 23 Problem 1
 conflict questions, of which the 9 test questions must stay out of training. That leaves 14 dev
 examples across five conflict types, one type with a single example (D28).
 
@@ -1140,7 +1140,8 @@ entry.
 - **Repository:** https://github.com/ryantechs-dotcom/Agentic-medallion (public). The submitted
   version is the tag `submission` on `main`.
 - **Commits behind the numbers:** the Problem 1 test runs ran at commit `0b80f1e` with a clean
-  tree (D23, D27), and the EDA profile run at `980202f` (section 2). Each run folder records its
+  tree (D23, D27), the Problem 2 test runs at `dde48b2` with a clean tree (section 3.2, D29),
+  and the EDA profile run at `980202f` (section 2). Each run folder records its
   own commit, so any other number traces the same way.
 
 
