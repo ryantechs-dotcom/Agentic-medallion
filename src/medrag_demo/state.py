@@ -108,6 +108,9 @@ def use_sample() -> None:
         st.info("The sample needs the project data snapshot (`data/project.duckdb`), which "
                 "is not present here. Upload your own files instead, or unzip the snapshot.")
         return
+    current = get_workspace()
+    if current is not None and current.is_sample:
+        return  # already the sample: keep its index, specs and reviews
     set_workspace(workspace.sample())
 
 

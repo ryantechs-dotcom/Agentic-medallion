@@ -67,8 +67,10 @@ def render() -> None:
             else:
                 state.parse_manuals(manuals)
         path = st.text_input("...or a path to a DuckDB file (opened read-only)")
-        if st.button("Open database") and path.strip():
-            open_database(path.strip())
+        # Windows "Copy as path" wraps the path in quotes
+        path = path.strip().strip("\"'").strip()
+        if st.button("Open database") and path:
+            open_database(path)
     st.checkbox("Add the OMOP target spec to the search index", key="include_omop")
     # widget state is dropped on other pages, so keep a plain copy for the index
     st.session_state[state.USE_OMOP] = st.session_state.get("include_omop", False)

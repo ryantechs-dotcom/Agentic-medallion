@@ -117,3 +117,20 @@ def _clear_script():
         st.session_state[key] = 1
     state.set_workspace(None)
     st.session_state["left"] = [k for k in state.DERIVED_KEYS if k in st.session_state]
+
+
+def test_use_sample_again_keeps_derived_state():
+    at = AppTest.from_function(_resample_script, default_timeout=TIMEOUT)
+    at.run()
+    assert not at.exception
+    assert at.session_state["specs"] == ["kept"]
+
+
+def _resample_script():
+    import streamlit as st
+
+    from medrag_demo import state, workspace
+
+    st.session_state["workspace"] = workspace.sample()
+    st.session_state["specs"] = ["kept"]
+    state.use_sample()

@@ -116,3 +116,68 @@ def test_load_files_bad_file_leaves_no_partial_workspace(tmp_path):
     with pytest.raises(ValueError, match="bad.csv"):
         workspace.load_files(ws_dir, [("good.csv", PATIENTS), ("bad.csv", b"")])
     assert not (ws_dir / workspace.BRONZE_FILE).exists()
+
+
+def _duckdb_file(path, sql):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    con = duckdb.connect(str(path))
+    try:
+        con.execute(sql)
+    finally:
+        con.close()
+    return path
+
+
+def test_open_existing_root_is_never_beside_the_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(workspace, "default_root", lambda: tmp_path / "roots")
+    path = _duckdb_file(tmp_path / "elsewhere" / "My Store.duckdb",
+                        "CREATE SCHEMA s; CREATE TABLE s.t (a INT)")
+    ws = workspace.open_existing(path)
+    assert ws.root == tmp_path / "roots" / "my_store"
+    assert ws.root.parent != path.parent and not ws.is_sample
+    assert ws.db_path == path
+
+
+def test_open_existing_project_db_is_the_sample(tmp_path, monkeypatch):
+    path = _duckdb_file(tmp_path / "project.duckdb", "CREATE TABLE t (a INT)")
+    monkeypatch.setattr(workspace, "db_path", lambda: path)
+    monkeypatch.setattr(workspace, "default_root", lambda: tmp_path / "roots")
+    ws = workspace.open_existing(path)
+    assert ws.is_sample and ws.root == tmp_path / "roots" / "sample"
+
+
+def test_open_existing_refuses_root_in_data_dir(tmp_path, monkeypatch):
+    monkeypatch.setattr(workspace, "data_dir", lambda: tmp_path / "data")
+    monkeypatch.setattr(workspace, "default_root", lambda: tmp_path / "data" / "ws")
+    path = _duckdb_file(tmp_path / "x.duckdb", "CREATE TABLE t (a INT)")
+    with pytest.raises(ValueError, match="data snapshot"):
+        workspace.open_existing(path)
+
+
+def test_open_existing_lists_main_schema(tmp_path, monkeypatch):
+    monkeypatch.setattr(workspace, "default_root", lambda: tmp_path / "roots")
+    path = _duckdb_file(tmp_path / "plain.duckdb",
+                        "CREATE TABLE patients (id INT); INSERT INTO patients VALUES (1)")
+    ws = workspace.open_existing(path)
+    assert ws.schemas == ["main"]
+    rows = workspace.bronze_profile(ws, top_k=3)
+    assert [(r["schema"], r["table"], r["column"]) for r in rows] == [("main", "patients", "id")]
+
+
+def test_load_files_parquet_normalizes_columns(tmp_path):
+    source = tmp_path / "cols.parquet"
+    con = duckdb.connect()
+    con.execute("COPY (SELECT 1 AS \"Admit Date\", 2 AS \"a b\", 3 AS \"a/b\") "
+                f"TO '{source.as_posix()}' (FORMAT parquet)")
+    con.close()
+    ws = workspace.load_files(tmp_path / "pq", [("cols.parquet", source.read_bytes())])
+    con = workspace.connect(ws)
+    try:
+        columns = [row[0] for row in con.execute(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_name = 'cols' ORDER BY ordinal_position").fetchall()]
+        assert con.execute("SELECT admit_date, a_b, a_b_2 FROM bronze.cols").fetchall() == [
+            (1, 2, 3)]
+    finally:
+        con.close()
+    assert columns == ["admit_date", "a_b", "a_b_2"]
