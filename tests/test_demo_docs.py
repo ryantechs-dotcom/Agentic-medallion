@@ -175,3 +175,34 @@ def test_uploaded_manuals_cache_embeddings_in_the_workspace(config, tmp_path, mo
                                  schemas=["s"], is_sample=True)
     assert retrieval.embedding_cache(docs.index_config(config, sample), chunks).parent == (
         PROJECT_ROOT / config["retrieval"]["index_dir"])
+
+
+def test_headings_inside_code_fences_are_body_text():
+    text = b"# A\n```\n# not a heading\n```\n~~~\n## nor this\n~~~\n# B\nbeta"
+    records, _ = docs.records_from_upload("f.md", text)
+    assert [r["section"] for r in records] == ["A", "B"]
+    assert "# not a heading" in records[0]["text"] and "## nor this" in records[0]["text"]
+
+
+def test_repeated_headings_never_collide():
+    records, _ = docs.records_from_upload("r.md", b"# B (2)\none\n# B\ntwo\n# B\nthree")
+    ids = [r["id"] for r in records]
+    assert len(ids) == len(set(ids)) == 3
+    assert ids[0] == "r.md#B (2)" and ids[1] == "r.md#B"
+
+
+def test_heading_only_section_is_kept():
+    records, _ = docs.records_from_upload("h.md", b"# Empty\n# Full\nbody")
+    assert [r["section"] for r in records] == ["Empty", "Full"]
+
+
+def test_pdf_error_without_message_names_the_error(monkeypatch):
+    pypdf = pytest.importorskip("pypdf")
+    from pypdf.errors import PyPdfError
+
+    def broken(stream):
+        raise PyPdfError("")
+
+    monkeypatch.setattr(pypdf, "PdfReader", broken)
+    assert docs.records_from_upload("x.pdf", b"%PDF-1.4") == (
+        [], "could not read x.pdf: PyPdfError")

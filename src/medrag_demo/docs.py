@@ -20,6 +20,7 @@ from medrag_demo.workspace import Workspace
 
 SUPPORTED = (".md", ".txt", ".pdf")
 HEADING = re.compile(r"^#{1,6}\s+(.*\S)\s*$")
+FENCES = ("```", "~~~")
 
 
 def _clean(text: str) -> str:
@@ -35,22 +36,33 @@ def _record(name: str, section: str, text: str, order: int) -> dict:
 
 
 def _markdown_sections(name: str, text: str) -> list[tuple[str, str]]:
-    """Return (section, text) pairs split on ATX headings; text starts with its heading."""
+    """Return (section, text) pairs split on ATX headings; text starts with its heading.
+
+    Lines inside ``` or ~~~ code fences are body text, never headings.
+    """
     sections: list[tuple[str, list[str]]] = []
+    fence = None
     for line in _clean(text).split("\n"):
-        match = HEADING.match(line)
+        if not line:
+            continue
+        marker = line[:3]
+        if marker in FENCES and (fence is None or marker == fence):
+            fence = None if fence else marker
+        match = HEADING.match(line) if fence is None and marker not in FENCES else None
         if match:
             sections.append((match.group(1), [line]))
         elif sections:
             sections[-1][1].append(line)
-        elif line:
+        else:
             sections.append((name, [name, line]))
-    return [(section, "\n".join(lines)) for section, lines in sections
-            if len(lines) > 1 or n_tokens(lines[0]) > 0]
+    return [(section, "\n".join(lines)) for section, lines in sections]
 
 
-def _pdf_pages(data: bytes, reader_cls) -> list[str]:
-    reader = reader_cls(io.BytesIO(data))
+def _pdf_pages(data: bytes) -> list[str]:
+    # Lazy import (CI and non-PDF use do not need pypdf); a missing pypdf propagates.
+    import pypdf
+
+    reader = pypdf.PdfReader(io.BytesIO(data))
     return [page.extract_text() or "" for page in reader.pages]
 
 
@@ -61,12 +73,10 @@ def records_from_upload(name: str, data: bytes) -> tuple[list[dict], str | None]
         return [], f"unsupported file type: {name} (use .md, .txt or .pdf)"
     pairs: list[tuple[str, str]] = []
     if suffix == ".pdf":
-        # Lazy import (CI and non-PDF use do not need pypdf); a missing pypdf propagates.
-        from pypdf import PdfReader
         from pypdf.errors import DependencyError, PyPdfError
 
         try:
-            pages = _pdf_pages(data, PdfReader)
+            pages = _pdf_pages(data)
         except (PyPdfError, DependencyError) as exc:  # corrupt, encrypted, AES w/o crypto lib
             reason = (str(exc).strip().splitlines() or [type(exc).__name__])[0][:80]
             return [], f"could not read {name}: {reason}"
@@ -80,13 +90,17 @@ def records_from_upload(name: str, data: bytes) -> tuple[list[dict], str | None]
             pairs = _markdown_sections(name, text)
         elif _clean(text):
             pairs = [(name, f"{name}\n{_clean(text)}")]
-    seen: dict[str, int] = {}
+    used: set[str] = {section for section, _ in pairs}
+    taken: set[str] = set()
     records = []
     for order, (section, body) in enumerate(pairs):
-        seen[section] = seen.get(section, 0) + 1
-        if seen[section] > 1:  # repeated heading: keep record ids unique
-            section = f"{section} ({seen[section]})"
-        records.append(_record(name, section, body, order))
+        unique, count = section, 1
+        # repeated heading: suffix it, never reusing a name a heading has literally
+        while unique in taken or (unique != section and unique in used):
+            count += 1
+            unique = f"{section} ({count})"
+        taken.add(unique)
+        records.append(_record(name, unique, body, order))
     if not records:
         return [], f"no extractable text in {name}"
     return records, None
