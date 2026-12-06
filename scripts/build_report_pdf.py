@@ -5,9 +5,10 @@
     python scripts/build_report_pdf.py --src docs/report_drafts/27_report_v1_draft.md \
         --out report.pdf
 
-Needs `pandoc` and a Chrome or Chromium on this machine (set CHROME to its path if it is not
-found). Markdown -> self-contained HTML with pandoc (figures are read from the folder of the
-source file and embedded), then HTML -> PDF with headless Chrome. The report's own "Contents"
+Needs `pandoc` and a Chrome or Chromium on this machine (the default Windows and macOS install
+paths and the PATH are searched; set CHROME to its path if it is not found). Markdown ->
+self-contained HTML with pandoc (figures are read from the folder of the source file and
+embedded), then HTML -> PDF with headless Chrome. The report's own "Contents"
 list is the table of contents, so none is generated. Markdown joins two consecutive lines into
 one, so the author and course lines under the title get a forced line break first
 (`prepare_markdown`). The PDF is a build artifact: it is written under results/ (gitignored)
@@ -31,6 +32,8 @@ from medrag.config import PROJECT_ROOT
 DEFAULT_SRC = PROJECT_ROOT / "docs" / "report_drafts" / "27_report_v1_draft.md"
 CHROME_NAMES = ("google-chrome", "chromium", "chromium-browser", "chrome")
 CHROME_MAC = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+CHROME_WINDOWS_SUFFIX = Path("Google") / "Chrome" / "Application" / "chrome.exe"
+WINDOWS_INSTALL_ROOTS = ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA")
 CSS = """
 body{font:10.5pt/1.45 Georgia,"Times New Roman",serif;max-width:none;margin:0;color:#111}
 h1{font-size:20pt}
@@ -70,8 +73,11 @@ def prepare_markdown(text: str) -> tuple[str, str]:
 
 
 def find_chrome() -> str | None:
-    """CHROME if set, else the macOS app, else a Chrome or Chromium on the PATH."""
-    candidates = [os.environ.get("CHROME", ""), CHROME_MAC]
+    """CHROME if set, else the default Windows or macOS install, else one on the PATH."""
+    candidates = [os.environ.get("CHROME", "")]
+    candidates += [str(Path(os.environ[root]) / CHROME_WINDOWS_SUFFIX)
+                   for root in WINDOWS_INSTALL_ROOTS if os.environ.get(root)]
+    candidates.append(CHROME_MAC)
     candidates += [shutil.which(name) or "" for name in CHROME_NAMES]
     return next((c for c in candidates if c and Path(c).exists()), None)
 
@@ -79,7 +85,8 @@ def find_chrome() -> str | None:
 def build(src: Path, out: Path) -> int:
     pandoc, chrome = shutil.which("pandoc"), find_chrome()
     if not pandoc:
-        print("pandoc not found: install it (for example `brew install pandoc`)", file=sys.stderr)
+        print("pandoc not found: install it (https://pandoc.org/installing.html, for example "
+              "`brew install pandoc` or `winget install JohnMacFarlane.Pandoc`)", file=sys.stderr)
         return 1
     if not chrome:
         print("Chrome not found: install it or set CHROME to its path", file=sys.stderr)
@@ -116,7 +123,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{args.src} not found", file=sys.stderr)
         return 1
     folder = PROJECT_ROOT / "results" / f"{date.today():%Y-%m-%d}_report_pdf"
-    out = args.out or folder / "report.pdf"
+    out = (args.out or folder / "report.pdf").resolve()
     try:
         return build(args.src, out)
     except (ValueError, subprocess.CalledProcessError) as exc:

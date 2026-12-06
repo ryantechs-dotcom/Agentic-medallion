@@ -32,3 +32,14 @@ def test_chrome_comes_from_the_environment_when_it_exists(tmp_path, monkeypatch)
     fake.write_text("")
     monkeypatch.setenv("CHROME", str(fake))
     assert brp.find_chrome() == str(fake)
+
+
+def test_chrome_is_found_at_the_default_windows_install(tmp_path, monkeypatch):
+    fake = tmp_path / brp.CHROME_WINDOWS_SUFFIX
+    fake.parent.mkdir(parents=True)
+    fake.write_text("")
+    monkeypatch.delenv("CHROME", raising=False)
+    for root in brp.WINDOWS_INSTALL_ROOTS:
+        monkeypatch.delenv(root, raising=False)
+    monkeypatch.setenv("PROGRAMFILES", str(tmp_path))
+    assert brp.find_chrome() == str(fake)
