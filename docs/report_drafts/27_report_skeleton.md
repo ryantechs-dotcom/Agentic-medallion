@@ -50,7 +50,7 @@ have the text section merged in PR #27.
 |---|---|---|---|---|
 | P1 report section (question, eval set, conditions, prompts, scoring, results, pros/cons, limitations) | 24, Jack | `docs/report_drafts/24_p1_report_section.md` | main (PR #25) | none; figures and word budget at compile |
 | Faithfulness and hallucination (full text) | 17, 24, Ryan | `docs/report_drafts/24_p1_faithfulness_hallucination.md` | main | condensed into the P1 section; the full text is for wherever space allows |
-| Results table (source of every P1 number) | 17 | Drive `04_results/p1/2026-12-01_p1_test_summary/table.md` (adds answerable-only `needs_data` rows, PR #30; other rows identical to the 11-27 table), D27 | main (script), Drive (table) | none. Jack reproduced the tables from the run folders (PR #25 comment); D27 still PROPOSED |
+| Results table (source of every P1 number) | 17 | Drive `04_results/p1/2026-12-01_p1_test_summary/table.md` (adds answerable-only `needs_data` rows, PR #30; other rows identical to the 11-27 table), D27 | main (script), Drive (table) | none. Jack reproduced the tables from the run folders (PR #25 comment); D27 DECIDED 2026-12-05 |
 | Eval set, retriever, judge validation | 9, 11, 13, Ryan | D18, D20-D23 in `docs/DECISIONS.md`; `docs/PROBLEM1_PLAN.md` | main | none |
 
 ## 3. Problem 2: schema mapping, single- vs. multi-agent (rubric: Model Training & Eval)
@@ -117,7 +117,8 @@ These point to the source and don't restate values:
   table.
 - **The plain `needs_data` rows mix question sets in the same way.** Quote the
   `needs_data (answerable)` rows of the 12-01 table instead, as the P1 section does (PR #30).
-- **D24-D27 in `docs/DECISIONS.md` are still PROPOSED.** Check their status before quoting them
-  as final.
+- **D24-D27 in `docs/DECISIONS.md` are DECIDED** (2026-12-05 update: D24 by Skylar, D25 by
+  Skylar and Ryan, D26 and D27 by Ryan; D27 was merged with admin rights without Nikhil's
+  review, and he can amend it).
 - **Every number in the report must come from a run folder** (`results/<date>_<pN>_<condition>/`,
   on the Drive under `04_results/`) or a decision-log entry that cites one. No hand-typed numbers.
