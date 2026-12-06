@@ -7,6 +7,7 @@ through `contracts.validate`, because the contract's `source` enum has no `custo
 
 from __future__ import annotations
 
+import copy
 import io
 import re
 from pathlib import Path
@@ -15,6 +16,7 @@ from medrag.config import PROJECT_ROOT
 from medrag.corpus.chunking import load_records, n_tokens, split_lines
 from medrag.corpus.loaders import squash
 from medrag.retrieval import build_retriever
+from medrag_demo.workspace import Workspace
 
 SUPPORTED = (".md", ".txt", ".pdf")
 HEADING = re.compile(r"^#{1,6}\s+(.*\S)\s*$")
@@ -122,3 +124,14 @@ def build_index(chunks: list[dict], config: dict, embed_fn=None, kind: str | Non
     if not chunks:
         raise ValueError("no text to index: upload at least one manual with extractable text")
     return build_retriever(config, kind=kind, chunks=chunks, embed_fn=embed_fn)
+
+
+def index_config(config: dict, ws: Workspace) -> dict:
+    """The config to index `ws` with: an uploaded workspace caches its embeddings in
+    `<workspace>/index`, not in the experiments' cache inside the repo (an absolute
+    `index_dir` wins over PROJECT_ROOT in `medrag.retrieval.embedding_cache`)."""
+    if ws.is_sample:
+        return config
+    out = copy.deepcopy(config)
+    out["retrieval"]["index_dir"] = str(ws.root / "index")
+    return out

@@ -196,8 +196,9 @@ def chunk_key(chunks: list[dict], kind: str | None) -> str:
 
 
 @st.cache_resource(show_spinner=False)
-def _index(key: str, _chunks: list[dict], kind: str | None):
-    return docs.build_index(_chunks, ask_config(), kind=kind)
+def _index(key: str, _chunks: list[dict], kind: str | None, index_dir: str, _config: dict):
+    # index_dir is cache-key only (it is in _config): each workspace keeps its own cache
+    return docs.build_index(_chunks, _config, kind=kind)
 
 
 def index_chunks(ws: Workspace) -> list[dict]:
@@ -217,11 +218,13 @@ def build_index(ws: Workspace) -> tuple[object, str | None]:
     if not chunks:
         raise ValueError("no text to index: on page 1 upload manuals (md, txt, pdf) and press "
                          "'Parse manuals', or tick the OMOP target spec")
+    config = docs.index_config(ask_config(), ws)
+    index_dir = config["retrieval"]["index_dir"]
     try:
-        retriever = _index(chunk_key(chunks, None), chunks, None)
+        retriever = _index(chunk_key(chunks, None), chunks, None, index_dir, config)
         note = None
     except Exception as exc:  # e.g. embedding model unavailable offline: BM25 still works
-        retriever = _index(chunk_key(chunks, "bm25"), chunks, "bm25")
+        retriever = _index(chunk_key(chunks, "bm25"), chunks, "bm25", index_dir, config)
         note = (f"Hybrid index unavailable ({type(exc).__name__}); using BM25 keyword "
                 "search only.")
     st.session_state[RETRIEVER] = retriever

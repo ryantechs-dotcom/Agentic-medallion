@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import io
 
 import pytest
@@ -148,3 +149,29 @@ def test_encrypted_pdf_is_skipped_with_message():
     records, message = docs.records_from_upload("enc.pdf", buffer.getvalue())
     assert records == []
     assert message.startswith("could not read enc.pdf: ")
+
+
+def test_uploaded_manuals_cache_embeddings_in_the_workspace(config, tmp_path, monkeypatch):
+    import numpy as np
+
+    import medrag.retrieval as retrieval
+    from medrag.config import PROJECT_ROOT
+    from medrag_demo import workspace
+
+    monkeypatch.setattr(retrieval, "load_embedder",
+                        lambda name: lambda texts: np.ones((len(texts), 4)))
+    ws = workspace.Workspace(root=tmp_path / "ws", db_path=tmp_path / "ws" / "w.duckdb",
+                             schemas=["bronze"], is_sample=False)
+    records, _ = docs.records_from_upload("m.md", b"# A\nalpha\n# B\nbeta")
+    chunks = docs.to_chunks(records, config["retrieval"]["max_chunk_tokens"])
+    before = copy.deepcopy(config)
+    ws_config = docs.index_config(config, ws)
+    cache = retrieval.embedding_cache(ws_config, chunks)
+    assert cache.parent == tmp_path / "ws" / "index"
+    docs.build_index(chunks, ws_config, kind="dense")
+    assert cache.is_file()
+    assert config == before  # the shared config is not changed
+    sample = workspace.Workspace(root=tmp_path / "s", db_path=tmp_path / "p.duckdb",
+                                 schemas=["s"], is_sample=True)
+    assert retrieval.embedding_cache(docs.index_config(config, sample), chunks).parent == (
+        PROJECT_ROOT / config["retrieval"]["index_dir"])

@@ -134,3 +134,24 @@ def _resample_script():
     st.session_state["workspace"] = workspace.sample()
     st.session_state["specs"] = ["kept"]
     state.use_sample()
+
+
+def test_use_omop_checkbox_restored_after_page_round_trip(tmp_path):
+    ws = workspace.load_files(tmp_path / "ws", [("patients.csv", b"id\n1\n")])
+    at = page("1_connect.py")
+    at.session_state["workspace"] = ws
+    at.session_state[state.USE_OMOP] = True  # set earlier; the widget key is gone
+    at.run()
+    assert not at.exception
+    assert at.checkbox(key="include_omop").value is True
+    assert at.session_state[state.USE_OMOP] is True
+
+
+def test_rag_page_shows_skips_before_an_index_exists(tmp_path):
+    ws = workspace.load_files(tmp_path / "ws", [("patients.csv", b"id\n1\n")])
+    at = page("2_rag.py")
+    at.session_state["workspace"] = ws
+    at.session_state[state.MANUAL_SKIPS] = ["no extractable text in blank.pdf"]
+    at.run()
+    assert not at.exception
+    assert [w.value for w in at.warning] == ["no extractable text in blank.pdf"]

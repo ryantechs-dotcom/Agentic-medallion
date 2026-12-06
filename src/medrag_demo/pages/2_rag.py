@@ -75,13 +75,13 @@ def render_live(ws) -> None:
                 state.build_index(ws)
             except ValueError as exc:
                 st.error(str(exc))
+    for message in st.session_state.get(state.MANUAL_SKIPS, []):
+        st.warning(message)
     retriever = st.session_state.get(state.RETRIEVER)
     if retriever is None:
         st.info("Build the index to search the manuals and ask questions. For your own files, "
                 "upload manuals on page 1 and press 'Parse manuals' first.")
         return
-    for message in st.session_state.get(state.MANUAL_SKIPS, []):
-        st.warning(message)
     st.caption(f"Index ready: {st.session_state['n_chunks']} chunks from "
                f"{len(st.session_state['indexed_docs'])} documents.")
     if st.session_state.get("index_note"):

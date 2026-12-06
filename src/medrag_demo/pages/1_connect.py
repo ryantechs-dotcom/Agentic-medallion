@@ -59,7 +59,12 @@ def render() -> None:
             ext.lstrip(".") for ext in docs.SUPPORTED), accept_multiple_files=True)
         if st.button("Load files"):
             load_uploads(name, data_files, manuals)
-        if st.button("Parse manuals (for any workspace, including a DuckDB file)"):
+        current = state.get_workspace()
+        on_sample = current is not None and current.is_sample
+        if on_sample:
+            st.caption("The sample searches the project corpus, so parsed manuals are used "
+                       "only for your own files or a DuckDB file.")
+        if st.button("Parse manuals (for your files or a DuckDB file)", disabled=on_sample):
             if state.get_workspace() is None:
                 st.warning("Connect a workspace first.")
             elif not manuals:
@@ -71,7 +76,8 @@ def render() -> None:
         path = path.strip().strip("\"'").strip()
         if st.button("Open database") and path:
             open_database(path)
-    st.checkbox("Add the OMOP target spec to the search index", key="include_omop")
+    st.checkbox("Add the OMOP target spec to the search index", key="include_omop",
+                value=st.session_state.get(state.USE_OMOP, False))
     # widget state is dropped on other pages, so keep a plain copy for the index
     st.session_state[state.USE_OMOP] = st.session_state.get("include_omop", False)
     for message in st.session_state.get(state.MANUAL_SKIPS, []):
