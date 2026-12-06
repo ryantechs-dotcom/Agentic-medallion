@@ -68,9 +68,11 @@ def test_connect_is_read_only(tmp_path):
     ws_dir = workspace.create("ro", root=tmp_path)
     ws = workspace.load_files(ws_dir, [("patients.csv", PATIENTS)])
     con = workspace.connect(ws)
-    with pytest.raises(duckdb.Error):
-        con.execute("CREATE TABLE bronze.z (a INT)")
-    con.close()
+    try:
+        with pytest.raises(duckdb.Error):
+            con.execute("CREATE TABLE bronze.z (a INT)")
+    finally:
+        con.close()
 
 
 def test_open_existing_never_writes(tmp_path):
@@ -101,3 +103,16 @@ def test_sample_points_at_snapshot():
     assert ws.is_sample
     assert ws.root == workspace.default_root() / "sample"
     assert ws.schemas == ["mimic_demo_v1_0_core", "mimic_demo_v1_0_hosp", "mimic_demo_v1_0_icu"]
+
+
+def test_load_files_quotes_reserved_names(tmp_path):
+    ws_dir = workspace.create("reserved", root=tmp_path)
+    ws = workspace.load_files(ws_dir, [("select.csv", PATIENTS)])
+    assert _tables(ws) == ["bronze.select"]
+
+
+def test_load_files_bad_file_leaves_no_partial_workspace(tmp_path):
+    ws_dir = workspace.create("partial", root=tmp_path)
+    with pytest.raises(ValueError, match="bad.csv"):
+        workspace.load_files(ws_dir, [("good.csv", PATIENTS), ("bad.csv", b"")])
+    assert not (ws_dir / workspace.BRONZE_FILE).exists()

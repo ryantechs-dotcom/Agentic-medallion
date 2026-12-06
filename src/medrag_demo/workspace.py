@@ -22,7 +22,6 @@ from medrag_p3.bronze_profile import flatten, list_columns, validate_profile
 BRONZE_SCHEMA = "bronze"
 # Not "bronze.duckdb": a catalog named like the schema makes `bronze.<table>` ambiguous.
 BRONZE_FILE = "workspace.duckdb"
-SYSTEM_SCHEMAS = ("information_schema", "pg_catalog", "main")
 
 
 @dataclass
@@ -79,22 +78,35 @@ def load_files(ws_dir: Path, files: list[tuple[str, bytes]]) -> Workspace:
             raise ValueError(f"{filename}: only .csv and .parquet files are supported.")
     ws_dir.mkdir(parents=True, exist_ok=True)
     target = ws_dir / BRONZE_FILE
+    existed = target.exists()
     con = duckdb.connect(str(target))
+    current = ""
     try:
-        con.execute(f"CREATE SCHEMA IF NOT EXISTS {BRONZE_SCHEMA}")
+        con.execute("BEGIN TRANSACTION")
+        con.execute(f'CREATE SCHEMA IF NOT EXISTS "{BRONZE_SCHEMA}"')
         taken = {row[0] for row in con.execute(
             "SELECT table_name FROM information_schema.tables WHERE table_schema = ?",
             [BRONZE_SCHEMA]).fetchall()}
         for filename, content in files:
+            current = filename
             suffix = Path(filename).suffix.lower()
             table = _unique_table(Path(filename).stem, taken)
             with tempfile.TemporaryDirectory() as tmp:
+                if not content.strip():
+                    raise ValueError("file is empty")
                 source = Path(tmp) / f"upload{suffix}"
                 source.write_bytes(content)
                 reader = ("read_csv_auto(?, normalize_names=true)" if suffix == ".csv"
                           else "read_parquet(?)")
-                con.execute(f"CREATE TABLE {BRONZE_SCHEMA}.{table} AS SELECT * FROM {reader}",
-                            [str(source)])
+                con.execute(f'CREATE TABLE "{BRONZE_SCHEMA}"."{table}" AS '
+                            f"SELECT * FROM {reader}", [str(source)])
+        con.execute("COMMIT")
+    except (duckdb.Error, ValueError) as err:
+        # All-or-nothing: no partial workspace after a corrupt or empty upload.
+        con.close()
+        if not existed:
+            target.unlink(missing_ok=True)
+        raise ValueError(f"could not load {current}: {err}") from err
     finally:
         con.close()
     return Workspace(root=ws_dir, db_path=target, schemas=[BRONZE_SCHEMA], is_sample=False)
