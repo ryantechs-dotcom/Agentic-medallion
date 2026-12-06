@@ -9,7 +9,9 @@ the other question: how far could the gap between two conditions move with a dif
 questions? Each answerable question gets one score per condition, the share of its repeats
 judged `correct`. For each pair of conditions the script reports the mean difference, a 95%
 paired bootstrap interval (questions resampled with replacement, fixed seed), and a two-sided
-exact sign test on the questions where the two scores differ (ties are dropped).
+exact sign test on the questions where the two scores differ (ties are dropped). It also reports
+a Bonferroni-adjusted interval for the number of pairs m (level 1 - 0.05/m, from the same
+bootstrap draws), so that all m intervals hold together at 95%.
 
 Reads the same run folders as scripts/p1_results_table.py, with the same refusals. Writes
 results/<YYYY-MM-DD>_p1_paired_tests/summary.json and table.md. With 47 questions and six
@@ -34,6 +36,7 @@ from p1_results_table import (RUN_GLOB, RunSetError, load_run, parse_repeat, val
 
 SEED = 0
 RESAMPLES = 10_000
+ALPHA = 0.05
 
 
 def question_scores(run_dirs: list[Path], answerable: list[str]) -> dict[str, float]:
@@ -57,36 +60,56 @@ def sign_test(wins: int, losses: int) -> float:
     return min(1.0, 2 * tail)
 
 
+def bonferroni_level(n_comparisons: int) -> float:
+    """Per-interval confidence level that keeps all `n_comparisons` intervals at 1 - ALPHA."""
+    return 1 - ALPHA / n_comparisons
+
+
 def paired_stats(a: list[float], b: list[float], resamples: int = RESAMPLES,
-                 seed: int = SEED) -> dict:
-    """Mean of a - b over the questions, its 95% paired bootstrap interval, and the sign test."""
+                 seed: int = SEED, n_comparisons: int = 1) -> dict:
+    """Mean of a - b over the questions, its 95% paired bootstrap interval, and the sign test.
+
+    `ci_bonferroni_low/high` is the interval at `bonferroni_level(n_comparisons)`, taken from
+    the same bootstrap means as the 95% interval (equal to it when n_comparisons is 1).
+    """
     diff = np.asarray(a, dtype=float) - np.asarray(b, dtype=float)
     rng = np.random.default_rng(seed)
     means = rng.choice(diff, size=(resamples, len(diff)), replace=True).mean(axis=1)
     low, high = np.percentile(means, [2.5, 97.5])
+    tail = 100 * ALPHA / (2 * n_comparisons)
+    adj_low, adj_high = np.percentile(means, [tail, 100 - tail])
     wins, losses = int((diff > 0).sum()), int((diff < 0).sum())
     return {"n_questions": len(diff), "mean_diff": float(diff.mean()),
-            "ci95_low": float(low), "ci95_high": float(high), "a_better": wins,
-            "b_better": losses, "tied": len(diff) - wins - losses,
+            "ci95_low": float(low), "ci95_high": float(high),
+            "n_comparisons": n_comparisons,
+            "bonferroni_level": bonferroni_level(n_comparisons),
+            "ci_bonferroni_low": float(adj_low), "ci_bonferroni_high": float(adj_high),
+            "a_better": wins, "b_better": losses, "tied": len(diff) - wins - losses,
             "sign_test_p": sign_test(wins, losses)}
 
 
 def render_table(summary: dict) -> str:
+    m = summary["n_comparisons"]
+    level = f"{100 * bonferroni_level(m):.2f}%"
     lines = [f"# P1 paired comparisons (answerable test questions, n = {summary['n_questions']})",
              "",
              f"Generated {summary['generated_at']} by `scripts/p1_paired_tests.py` from "
              f"{summary['n_runs']} run folders. Question score = share of the condition's "
              "repeats judged correct; difference = A minus B in accuracy points; interval = "
              f"95% paired bootstrap over questions ({summary['resamples']:,} resamples, seed "
-             f"{summary['seed']}); better/worse count questions whose scores differ.",
+             f"{summary['seed']}); better/worse count questions whose scores differ. "
+             f"Bonferroni interval = the same bootstrap at {level} (95% over {m} comparisons).",
              "",
-             "| A vs B | Difference | 95% interval | A better | B better | Tied | Sign test p |",
-             "|---|---|---|---|---|---|---|"]
+             f"| A vs B | Difference | 95% interval | Bonferroni interval ({level}) | A better | "
+             "B better | Tied | Sign test p |",
+             "|---|---|---|---|---|---|---|---|"]
     for pair in summary["pairs"]:
         s = pair["stats"]
         lines.append(f"| {pair['a']} vs {pair['b']} | {s['mean_diff']:+.3f} | "
-                     f"{s['ci95_low']:+.3f} to {s['ci95_high']:+.3f} | {s['a_better']} | "
-                     f"{s['b_better']} | {s['tied']} | {s['sign_test_p']:.3f} |")
+                     f"{s['ci95_low']:+.3f} to {s['ci95_high']:+.3f} | "
+                     f"{s['ci_bonferroni_low']:+.3f} to {s['ci_bonferroni_high']:+.3f} | "
+                     f"{s['a_better']} | {s['b_better']} | {s['tied']} | "
+                     f"{s['sign_test_p']:.3f} |")
     lines += ["", "The repeats measure run-to-run noise on the same questions. These intervals "
               "measure how far the gap could move with different questions. An interval that "
               "includes 0 means this test set cannot separate the two conditions.", ""]
@@ -117,13 +140,15 @@ def main(argv: list[str] | None = None) -> int:
     except (RunSetError, FileNotFoundError, json.JSONDecodeError) as exc:
         print(exc, file=sys.stderr)
         return 1
+    pair_names = [(a, b) for b, a in combinations(by_condition, 2)]
     pairs = [{"a": a, "b": b, "stats": paired_stats([by_condition[a][q] for q in answerable],
                                                     [by_condition[b][q] for q in answerable],
-                                                    args.resamples)}
-             for b, a in combinations(by_condition, 2)]
+                                                    args.resamples,
+                                                    n_comparisons=len(pair_names))}
+             for a, b in pair_names]
     summary = {"generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                "n_runs": len(runs), "n_questions": len(answerable), "seed": SEED,
-               "resamples": args.resamples, "pairs": pairs,
+               "resamples": args.resamples, "n_comparisons": len(pair_names), "pairs": pairs,
                "accuracy": {c: sum(s.values()) / len(s) for c, s in by_condition.items()},
                "question_scores": by_condition,
                "source_runs": [{"folder": r["folder"], "metrics_sha256": r["metrics_sha256"]}
@@ -137,6 +162,7 @@ def main(argv: list[str] | None = None) -> int:
         s = pair["stats"]
         print(f"  {pair['a']} - {pair['b']}: {s['mean_diff']:+.3f} "
               f"[{s['ci95_low']:+.3f}, {s['ci95_high']:+.3f}] "
+              f"Bonferroni [{s['ci_bonferroni_low']:+.3f}, {s['ci_bonferroni_high']:+.3f}] "
               f"better {s['a_better']} / worse {s['b_better']} / tied {s['tied']}, "
               f"sign p = {s['sign_test_p']:.3f}")
     return 0

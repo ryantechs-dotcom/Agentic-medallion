@@ -30,6 +30,19 @@ def test_paired_stats_counts_ties_and_is_reproducible():
     assert (first["a_better"], first["b_better"], first["tied"]) == (1, 1, 2)
 
 
+def test_bonferroni_interval_widens_without_moving_the_95_interval():
+    a = [1.0, 0.0, 1.0, 1.0, 0.5, 0.0, 1.0, 0.5, 1.0, 0.0] * 4
+    b = [0.0, 0.0, 1.0, 0.5, 0.5, 1.0, 0.0, 0.5, 1.0, 0.0] * 4
+    single, six = pt.paired_stats(a, b), pt.paired_stats(a, b, n_comparisons=6)
+    assert pt.bonferroni_level(6) == pytest.approx(1 - 0.05 / 6)
+    assert six["bonferroni_level"] == pytest.approx(0.991667, abs=1e-6)
+    assert (six["ci95_low"], six["ci95_high"]) == (single["ci95_low"], single["ci95_high"])
+    assert (single["ci_bonferroni_low"], single["ci_bonferroni_high"]) == (
+        single["ci95_low"], single["ci95_high"])
+    assert six["ci_bonferroni_low"] < six["ci95_low"]
+    assert six["ci_bonferroni_high"] > six["ci95_high"]
+
+
 def write_judgments(folder, verdicts):
     folder.mkdir()
     (folder / "judgments.jsonl").write_text(

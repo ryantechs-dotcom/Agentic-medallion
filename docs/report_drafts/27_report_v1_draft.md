@@ -546,7 +546,7 @@ The three repeats re-ask the same 47 questions, so they measure run-to-run noise
 
 *Table 4. Paired comparisons of answerable accuracy (question score = share of its 3 repeats judged correct). Source: `scripts/p1_paired_tests.py`; Drive `04_results/p1/2026-12-05_p1_paired_tests/`. An interval that includes 0 means this test set cannot separate the two conditions.*
 
-We tested six pairs. With a Bonferroni adjustment for 6 comparisons (99.17% intervals from the same 10,000 resamples, seed 0), C4 vs C3 (+0.028 to +0.305) and C4 vs C1 (+0.057 to +0.376) still exclude 0, while C2 vs C1 no longer does (-0.014 to +0.279).
+We tested six pairs. With a Bonferroni adjustment for 6 comparisons (99.17% intervals from the same 10,000 resamples, seed 0), C4 vs C3 (+0.028 to +0.305) and C4 vs C1 (+0.057 to +0.376) still exclude 0, while C2 vs C1 no longer does (-0.014 to +0.279). The adjusted intervals for all six pairs are in Drive `04_results/p1/2026-12-05_p1_paired_tests_bonferroni/` (`table.md`, `summary.json`), written by the same script (`scripts/p1_paired_tests.py`), whose 95% intervals there equal Table 4's.
 
 Findings:
 1. **C4 scores highest** on answerable accuracy, conflict, multihop and needs_data = yes. Its gain over C3 (+0.149, interval +0.057 to +0.255; better on 8 questions, worse on 1) comes from the data questions (needs_data = yes 0.231 -> 0.641, conflict 0.333 -> 0.704, multihop 0.364 -> 0.697). Against closed book the gain is +0.206 (interval +0.092 to +0.333). Against long context it is +0.085 and the interval includes 0, so this test set cannot separate C4 from the right-document reference. The results support the hypothesis that verifying against the data helps where documentation alone misleads.
