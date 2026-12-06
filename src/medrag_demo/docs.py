@@ -47,10 +47,8 @@ def _markdown_sections(name: str, text: str) -> list[tuple[str, str]]:
             if len(lines) > 1 or n_tokens(lines[0]) > 0]
 
 
-def _pdf_pages(data: bytes) -> list[str]:
-    from pypdf import PdfReader  # lazy: CI and non-PDF use do not need pypdf
-
-    reader = PdfReader(io.BytesIO(data))
+def _pdf_pages(data: bytes, reader_cls) -> list[str]:
+    reader = reader_cls(io.BytesIO(data))
     return [page.extract_text() or "" for page in reader.pages]
 
 
@@ -61,10 +59,14 @@ def records_from_upload(name: str, data: bytes) -> tuple[list[dict], str | None]
         return [], f"unsupported file type: {name} (use .md, .txt or .pdf)"
     pairs: list[tuple[str, str]] = []
     if suffix == ".pdf":
+        # Lazy import (CI and non-PDF use do not need pypdf); a missing pypdf propagates.
+        from pypdf import PdfReader
+        from pypdf.errors import DependencyError, PyPdfError
+
         try:
-            pages = _pdf_pages(data)
-        except Exception as exc:  # pypdf raises many types on corrupt or encrypted files
-            reason = (str(exc).splitlines() or [type(exc).__name__])[0][:80]
+            pages = _pdf_pages(data, PdfReader)
+        except (PyPdfError, DependencyError) as exc:  # corrupt, encrypted, AES w/o crypto lib
+            reason = (str(exc).strip().splitlines() or [type(exc).__name__])[0][:80]
             return [], f"could not read {name}: {reason}"
         for number, page in enumerate(pages, 1):
             body = _clean(page)

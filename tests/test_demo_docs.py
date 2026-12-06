@@ -136,3 +136,15 @@ def test_corrupt_pdf_is_skipped_with_message():
 def test_unsupported_suffix_is_skipped():
     assert docs.records_from_upload("manual.docx", b"PK\x03\x04") == (
         [], "unsupported file type: manual.docx (use .md, .txt or .pdf)")
+
+
+def test_encrypted_pdf_is_skipped_with_message():
+    pypdf = pytest.importorskip("pypdf")
+    writer = pypdf.PdfWriter()
+    writer.add_blank_page(width=200, height=200)
+    writer.encrypt("pw")
+    buffer = io.BytesIO()
+    writer.write(buffer)
+    records, message = docs.records_from_upload("enc.pdf", buffer.getvalue())
+    assert records == []
+    assert message.startswith("could not read enc.pdf: ")
