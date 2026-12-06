@@ -3,7 +3,7 @@
 import duckdb
 import pytest
 
-from medrag.config import data_dir
+from medrag.config import data_dir, load_config
 from medrag_demo import workspace
 
 PATIENTS = b"patient_id,Admit Date\n1,2024-01-01\n2,2024-02-03\n"
@@ -102,7 +102,7 @@ def test_sample_points_at_snapshot():
     ws = workspace.sample()
     assert ws.is_sample
     assert ws.root == workspace.default_root() / "sample"
-    assert ws.schemas == ["mimic_demo_v1_0_core", "mimic_demo_v1_0_hosp", "mimic_demo_v1_0_icu"]
+    assert ws.schemas == list(load_config("p2")["p2"]["source_schemas"])
 
 
 def test_load_files_quotes_reserved_names(tmp_path):
@@ -133,7 +133,8 @@ def test_open_existing_root_is_never_beside_the_file(tmp_path, monkeypatch):
     path = _duckdb_file(tmp_path / "elsewhere" / "My Store.duckdb",
                         "CREATE SCHEMA s; CREATE TABLE s.t (a INT)")
     ws = workspace.open_existing(path)
-    assert ws.root == tmp_path / "roots" / "my_store"
+    assert ws.root.parent == tmp_path / "roots"
+    assert ws.root.name.startswith("my_store_")
     assert ws.root.parent != path.parent and not ws.is_sample
     assert ws.db_path == path
 
@@ -181,3 +182,30 @@ def test_load_files_parquet_normalizes_columns(tmp_path):
     finally:
         con.close()
     assert columns == ["admit_date", "a_b", "a_b_2"]
+
+
+def test_failed_load_keeps_existing_workspace(tmp_path):
+    ws_dir = workspace.create("keep", root=tmp_path)
+    ws = workspace.load_files(ws_dir, [("a.csv", PATIENTS)])
+    with pytest.raises(ValueError, match="bad.csv"):
+        workspace.load_files(ws_dir, [("b.csv", VISITS), ("bad.csv", b"")])
+    assert _tables(ws) == ["bronze.a"]
+
+
+def test_load_os_error_leaves_no_workspace_file(tmp_path, monkeypatch):
+    def broken(*args, **kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(workspace.tempfile, "TemporaryDirectory", broken)
+    ws_dir = workspace.create("oserr", root=tmp_path)
+    with pytest.raises(ValueError, match="could not load patients.csv: disk full"):
+        workspace.load_files(ws_dir, [("patients.csv", PATIENTS)])
+    assert not (ws_dir / workspace.BRONZE_FILE).exists()
+
+
+def test_open_existing_same_stem_gets_separate_roots(tmp_path, monkeypatch):
+    monkeypatch.setattr(workspace, "default_root", lambda: tmp_path / "roots")
+    first = _duckdb_file(tmp_path / "a" / "store.duckdb", "CREATE TABLE t (a INT)")
+    second = _duckdb_file(tmp_path / "b" / "store.duckdb", "CREATE TABLE t (a INT)")
+    assert workspace.open_existing(first).root != workspace.open_existing(second).root
+    assert workspace.open_existing(first).root == workspace.open_existing(first).root

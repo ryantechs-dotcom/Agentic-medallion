@@ -7,6 +7,8 @@ The only writable DuckDB connection in the demo is in `load_files`, which writes
 
 from __future__ import annotations
 
+import contextlib
+import hashlib
 import re
 import tempfile
 from dataclasses import dataclass
@@ -90,7 +92,8 @@ def load_files(ws_dir: Path, files: list[tuple[str, bytes]]) -> Workspace:
     target = ws_dir / BRONZE_FILE
     existed = target.exists()
     con = duckdb.connect(str(target))
-    current = ""
+    current = "the workspace database"
+    failure = None
     try:
         con.execute("BEGIN TRANSACTION")
         con.execute(f'CREATE SCHEMA IF NOT EXISTS "{BRONZE_SCHEMA}"')
@@ -114,14 +117,19 @@ def load_files(ws_dir: Path, files: list[tuple[str, bytes]]) -> Workspace:
                 con.execute(f'CREATE TABLE "{BRONZE_SCHEMA}"."{table}" AS '
                             f"SELECT {columns} FROM {reader}", [str(source)])
         con.execute("COMMIT")
-    except (duckdb.Error, ValueError) as err:
-        # All-or-nothing: no partial workspace after a corrupt or empty upload.
-        con.close()
-        if not existed:
-            target.unlink(missing_ok=True)
-        raise ValueError(f"could not load {current}: {err}") from err
+    except (duckdb.Error, ValueError, OSError) as err:
+        failure = err
+        with contextlib.suppress(duckdb.Error):
+            con.execute("ROLLBACK")
     finally:
         con.close()
+    if failure is not None:
+        # All-or-nothing: no partial workspace after a corrupt or empty upload. The file is
+        # removed only after the connection is closed (Windows keeps open files locked).
+        if not existed:
+            target.unlink(missing_ok=True)
+            target.with_name(target.name + ".wal").unlink(missing_ok=True)
+        raise ValueError(f"could not load {current}: {failure}") from failure
     return Workspace(root=ws_dir, db_path=target, schemas=[BRONZE_SCHEMA], is_sample=False)
 
 
@@ -146,7 +154,9 @@ def open_existing(path: Path) -> Workspace:
     if path.name == BRONZE_FILE and _is_under(path, default_root()):
         root = path.parent
     else:
-        root = default_root() / safe_name(path.stem)
+        # the path hash keeps two files with the same name in separate review folders
+        tag = hashlib.sha256(str(path.resolve()).encode()).hexdigest()[:8]
+        root = default_root() / f"{safe_name(path.stem)}_{tag}"
     if _is_under(root, data_dir()):
         raise ValueError(f"{root} is inside the data snapshot; set another workspace folder.")
     return Workspace(root=root, db_path=path, schemas=found, is_sample=False)
