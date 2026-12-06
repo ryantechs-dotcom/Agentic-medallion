@@ -19,7 +19,9 @@ RESULTS_CAVEAT = (
     "models and other data are not evaluated."
 )
 # A column line of `medrag_p2.agents.table_task`: "- name (dtype)"
-COLUMN_LINE = re.compile(r"^- (.+?) \((.+)\)$")
+# The name is greedy (it may contain " ("); the type may hold one level of parentheses,
+# as in DECIMAL(18,3).
+COLUMN_LINE = re.compile(r"^- (.+) \(([A-Za-z][^()]*(?:\([^()]*\))?)\)$")
 CLOUD_NOTICE = (
     "Claude Code sends the question, passages and SQL results to Anthropic. Check your "
     "data-use agreement before using it on non-public data (report 4.1)."
@@ -96,6 +98,8 @@ def pick(choice: str, config: dict, ollama_model: str | None = None,
     if choice == "claude_cli":
         return llm.claude_cli_complete, llm.model_settings(config)
     if choice == "ollama":
+        if not ollama_model:
+            raise ValueError("pick an Ollama model")
         settings = llm.model_settings(config)
         settings["model"] = ollama_model
         return ollama_complete, settings

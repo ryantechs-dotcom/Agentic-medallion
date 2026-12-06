@@ -81,8 +81,11 @@ def test_ollama_models_lists_names(monkeypatch):
     assert backends.ollama_models() == ["a:1", "b:2"]
 
 
-def test_pick_offline_ask_and_map():
+def test_pick_offline_ask():
     assert backends.pick("offline", CONFIG, task="ask")[0] is llm.fake_complete
+
+
+def test_pick_offline_map():
     assert backends.pick("offline", CONFIG, task="map")[0] is backends.offline_map_complete
 
 
@@ -114,3 +117,18 @@ def test_pick_ollama_sets_model():
 def test_pick_unknown_raises():
     with pytest.raises(ValueError):
         backends.pick("gpt", CONFIG)
+
+
+def test_pick_ollama_without_model_raises():
+    with pytest.raises(ValueError, match="pick an Ollama model"):
+        backends.pick("ollama", CONFIG, None)
+
+
+@pytest.mark.parametrize("line, name, dtype", [
+    ("- id (BIGINT)", "id", "BIGINT"),
+    ("- amount (DECIMAL(18,3))", "amount", "DECIMAL(18,3)"),
+    ("- a (b) (INTEGER)", "a (b)", "INTEGER"),
+    ("- a (b) (DECIMAL(9,2))", "a (b)", "DECIMAL(9,2)"),
+])
+def test_column_line_parses_names_with_brackets(line, name, dtype):
+    assert backends.COLUMN_LINE.match(line).groups() == (name, dtype)
