@@ -21,10 +21,10 @@ def spec_frame(specs: list[dict]) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def show_specs(result: dict, key: str) -> None:
+def show_specs(result: dict, key: str, reset: bool = False) -> None:
     specs = result.get("specs") or []
-    st.session_state["specs"] = specs
-    st.session_state["map_result"] = {"key": key, "result": result}
+    state.set_specs(specs, key, reset)
+    st.session_state[state.MAP_RESULT] = {"key": key, "result": result}
     if result.get("error"):
         st.error(f"Agent error: {result['error']}")
     if result.get("warning"):
@@ -54,7 +54,7 @@ def render_replay() -> None:
         st.info("The P2 ground truth is not available here, so the replay cannot be graded.")
         return
     st.info(f"Replayed from run `{run}` (claude-opus-5-5, test split, repeat 1). Specs and "
-            "marks are as recorded, with no model calls.")
+            "grades are as recorded, with no model calls.")
     table = st.selectbox("Table", sorted(tables))
     show_specs(tables[table], f"replay:{table}")
 
@@ -64,7 +64,7 @@ def render_live(ws) -> None:
     if not pairs:
         st.info("This workspace has no tables.")
         return
-    if st.session_state.get("retriever") is None:
+    if st.session_state.get(state.RETRIEVER) is None:
         st.info("Build the search index on page 2 first: the agent searches the manuals.")
         return
     choice, ollama_model = state.current_model()
@@ -77,11 +77,11 @@ def render_live(ws) -> None:
     if st.button("Run agent"):
         backend, settings = state.backend_for("map")
         with st.spinner("Running the mapping agent..."):
-            result = pipeline.map_table(ws, table, schema, st.session_state["retriever"],
+            result = pipeline.map_table(ws, table, schema, st.session_state[state.RETRIEVER],
                                         state.map_config(), backend, settings, description)
-        show_specs(result, f"live:{schema}.{table}")
-    elif st.session_state.get("map_result", {}).get("key") == f"live:{schema}.{table}":
-        show_specs(st.session_state["map_result"]["result"], f"live:{schema}.{table}")
+        show_specs(result, f"live:{schema}.{table}", reset=True)
+    elif st.session_state.get(state.MAP_RESULT, {}).get("key") == f"live:{schema}.{table}":
+        show_specs(st.session_state[state.MAP_RESULT]["result"], f"live:{schema}.{table}")
 
 
 def render() -> None:

@@ -20,14 +20,7 @@ def load_uploads(name: str, data_files: list, manuals: list) -> None:
         st.error(str(exc))
         return
     state.set_workspace(ws)
-    records, skipped = [], []
-    for manual in manuals:
-        found, skip = docs.records_from_upload(manual.name, manual.getvalue())
-        records += found
-        if skip:
-            skipped.append(skip)
-    st.session_state["manual_records"] = records
-    st.session_state["manual_skips"] = skipped
+    state.parse_manuals(manuals)
 
 
 def open_database(path: str) -> None:
@@ -66,11 +59,20 @@ def render() -> None:
             ext.lstrip(".") for ext in docs.SUPPORTED), accept_multiple_files=True)
         if st.button("Load files"):
             load_uploads(name, data_files, manuals)
+        if st.button("Parse manuals (for any workspace, including a DuckDB file)"):
+            if state.get_workspace() is None:
+                st.warning("Connect a workspace first.")
+            elif not manuals:
+                st.warning("Choose manuals to parse.")
+            else:
+                state.parse_manuals(manuals)
         path = st.text_input("...or a path to a DuckDB file (opened read-only)")
         if st.button("Open database") and path.strip():
             open_database(path.strip())
     st.checkbox("Add the OMOP target spec to the search index", key="include_omop")
-    for message in st.session_state.get("manual_skips", []):
+    # widget state is dropped on other pages, so keep a plain copy for the index
+    st.session_state[state.USE_OMOP] = st.session_state.get("include_omop", False)
+    for message in st.session_state.get(state.MANUAL_SKIPS, []):
         st.warning(message)
     ws = state.get_workspace()
     if ws is None:

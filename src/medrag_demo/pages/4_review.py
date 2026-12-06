@@ -13,7 +13,7 @@ GOLD_NOTE = ("**Gold** - Proposed, not built: business aggregates over approved 
 
 def review_one(ws, spec: dict, reviewer: str) -> None:
     qid = f"{spec['source_schema']}.{spec['source_table']}"
-    reviews = st.session_state.setdefault("reviews", {})
+    reviews = st.session_state.setdefault(state.REVIEWS, {})
     with st.expander(f"{spec['spec_id']} -> {spec['target_table']}.{spec['target_field']}"):
         st.code(pipeline.card_text(spec, qid), language="text")
         rule = st.text_input("Transform rule", value=spec["transform_rule"],
@@ -41,7 +41,7 @@ def review_one(ws, spec: dict, reviewer: str) -> None:
 
 def render() -> None:
     st.header("4. Review -> Silver -> Gold")
-    specs = st.session_state.get("specs")
+    specs = st.session_state.get(state.SPECS)
     ws = state.get_workspace()
     if not specs or ws is None:
         st.info("Run the mapping agent first (page 3), then review its specs here.")

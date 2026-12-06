@@ -10,7 +10,7 @@ pytest.importorskip("streamlit")
 
 from streamlit.testing.v1 import AppTest  # noqa: E402
 
-from medrag_demo import workspace  # noqa: E402
+from medrag_demo import state, workspace  # noqa: E402
 
 DEMO = Path(__file__).resolve().parents[1] / "src" / "medrag_demo"
 TIMEOUT = 60
@@ -50,3 +50,70 @@ def test_pages_without_workspace_show_hint(name):
     assert not at.exception
     assert not at.error
     assert at.info
+
+
+def test_use_omop_survives_page_switch(tmp_path):
+    ws = workspace.load_files(tmp_path / "ws", [("patients.csv", b"id\n1\n")])
+    at = page("1_connect.py")
+    at.session_state["workspace"] = ws
+    at.run()
+    at.checkbox(key="include_omop").check().run()
+    assert at.session_state[state.USE_OMOP] is True
+
+
+def test_profile_cache_follows_database_changes(tmp_path):
+    root = tmp_path / "ws"
+    first = workspace.load_files(root, [("a.csv", b"id\n1\n")])
+    assert {row["table"] for row in state._profile(
+        str(first.db_path), tuple(first.schemas), 3, *_stat(first))} == {"a"}
+    second = workspace.load_files(root, [("b.csv", b"id\n1\n")])
+    tables = {row["table"] for row in state._profile(
+        str(second.db_path), tuple(second.schemas), 3, *_stat(second))}
+    assert tables == {"a", "b"}
+
+
+def _stat(ws):
+    info = ws.db_path.stat()
+    return info.st_mtime_ns, info.st_size
+
+
+def test_new_specs_clear_old_review_outcomes():
+    at = AppTest.from_function(_specs_script, default_timeout=TIMEOUT)
+    at.run()
+    assert not at.exception
+    assert at.session_state["reviews"] == {"x": 1}
+    at.session_state["swap"] = True
+    at.run()
+    assert not at.exception
+    assert "reviews" not in at.session_state
+
+
+def _specs_script():
+    import streamlit as st
+
+    from medrag_demo import state
+
+    spec = {"spec_id": "t.c", "n": 1}
+    if st.session_state.get("swap"):
+        state.set_specs([{**spec, "n": 2}], "live:t")
+    else:
+        state.set_specs([spec], "live:t")
+        st.session_state["reviews"] = {"x": 1}
+
+
+def test_set_workspace_clears_derived_state(tmp_path):
+    at = AppTest.from_function(_clear_script, default_timeout=TIMEOUT)
+    at.run()
+    assert not at.exception
+    assert at.session_state["left"] == []
+
+
+def _clear_script():
+    import streamlit as st
+
+    from medrag_demo import state
+
+    for key in state.DERIVED_KEYS:
+        st.session_state[key] = 1
+    state.set_workspace(None)
+    st.session_state["left"] = [k for k in state.DERIVED_KEYS if k in st.session_state]

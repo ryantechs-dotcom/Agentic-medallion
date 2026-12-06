@@ -5,7 +5,6 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from medrag.retrieval.base import search_docs
 from medrag_demo import backends, pipeline, replay, state
 
 ABSTAIN_BADGE = ":orange-badge[Abstained: not enough evidence]"
@@ -76,10 +75,13 @@ def render_live(ws) -> None:
                 state.build_index(ws)
             except ValueError as exc:
                 st.error(str(exc))
-    retriever = st.session_state.get("retriever")
+    retriever = st.session_state.get(state.RETRIEVER)
     if retriever is None:
-        st.info("Build the index to search the manuals and ask questions.")
+        st.info("Build the index to search the manuals and ask questions. For your own files, "
+                "upload manuals on page 1 and press 'Parse manuals' first.")
         return
+    for message in st.session_state.get(state.MANUAL_SKIPS, []):
+        st.warning(message)
     st.caption(f"Index ready: {st.session_state['n_chunks']} chunks from "
                f"{len(st.session_state['indexed_docs'])} documents.")
     if st.session_state.get("index_note"):
@@ -87,7 +89,7 @@ def render_live(ws) -> None:
     config = state.ask_config()
     query = st.text_input("Search the manuals")
     if query.strip():
-        found = search_docs(retriever, query, config["retrieval"]["k"])["chunks"]
+        found = state.search(retriever, query, config["retrieval"]["k"])
         st.dataframe(pd.DataFrame([{"doc": c["doc"], "section": c["section"],
                                     "score": round(c["score"], 4)} for c in found]),
                      hide_index=True, width="stretch")
