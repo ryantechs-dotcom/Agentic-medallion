@@ -263,7 +263,7 @@ a short label alone can mislead, so retrieval needs the question text and answer
 
 The final test runs produced the answers and mapping specs we inspected: 55 test questions per condition and repeat for Problem 1 (four conditions, three repeats), and mapping specs for 35 test columns for Problem 2 (two designs, three repeats). We looked for what the rubric names: wrong answers, abstentions on questions the manual does answer, hallucinations on questions it does not, and errors that recur. A failure is *stable* if it occurs in every repeat of its condition. The figures of the embeddings are in the previous subsection.
 
-<!-- Source: docs/report_drafts/22_output_inspection.md on PR #46 (P1 and P2 failure tables, written by Ryan); numbers from the Drive failure-table folders named in Reproducibility. -->
+<!-- Source: docs/report_drafts/22_output_inspection.md @ 3c4cc0c (as on main at 8e8a162, merged into this branch at d06d1d3; P1 and P2 failure tables, written by Ryan); numbers from the Drive failure-table folders named in Reproducibility. The source's "Figures" part is covered in 2.3. -->
 
 #### P1 failure table
 
@@ -357,8 +357,8 @@ that recur in all 3 repeats.
    11). The rule is close to what the ETL does (it starts at COALESCE(edregtime, admittime)), but
    the reference credits those dates to the `admissions` columns (P2-047), so they count as wrong.
    The single agent also derives `visit_detail.admitting_source_value` and
-   `discharge_to_source_value` from `careunit` in every repeat (in repeat 1 with LAG and LEAD over
-   the stays), which the ETL doesn't do.
+   `discharge_to_source_value` from `careunit` in every repeat (with LAG and LEAD over the
+   admission's stays), which the ETL doesn't do.
 3. **ETL-specific choices the reference itself calls defensible.** Six of the single agent's
    12 stable failures, and 6 of the multi-agent pipeline's 18, are on four columns where the
    OHDSI ETL made one particular choice. Both architectures:
@@ -366,11 +366,15 @@ that recur in all 3 repeats.
      `form_unit_disp` (the reference note on P2-066 calls the agents' choice "defensible");
    - call `pharmacy_id` not mapped, although the ETL joins on it to build `drug_source_value`
      (P2-054: "arguable");
-   - map `procedures_icd.chartdate`, which the ETL ignores (D24).
+   - map `procedures_icd.chartdate`, which the ETL ignores (D24; P2-076 calls mapping it to
+     `procedure_date` "defensible").
 
-   These are not listed as acceptable alternatives in the frozen reference, so they count
-   against both the strict and the lenient scores. We leave the reference unchanged (D24) and
-   report them as a limit of scoring against one ETL.
+   The frozen reference lists two of these choices as acceptable alternatives (`dose_unit_rx`
+   to `dose_unit_source_value`, P2-066; `chartdate` to `procedure_date` and
+   `procedure_datetime`, P2-076), so they count only against the strict scores. The other two
+   (`form_unit_disp` and `pharmacy_id` said not mapped) have no alternative and count against
+   both the strict and the lenient scores. We leave the reference unchanged (D24) and report
+   them as a limit of scoring against one ETL.
 4. **Domain routing.** Both architectures miss `diagnoses_icd.icd_code` to
    `observation.observation_source_value` in every repeat. They send every diagnosis code to
    `condition_occurrence`, while the ETL routes each code by its concept's domain (P2-049, D24).
@@ -381,7 +385,11 @@ that recur in all 3 repeats.
 6. **What the verifier flags.** The multi-agent pipeline left 0.224 (0.083–0.375) of its wrong
    final specs `needs_human`, and 0.118 (0.114–0.128) of its right ones. Wrong specs are
    flagged at about twice the rate of right ones, but most of them pass as `verified`, so a
-   decision card shows the reviewer a mix of right and wrong specs.
+   decision card shows the reviewer a mix of right and wrong specs. These shares are on the
+   verifier's final specs; the report's section 3.2 and conclusion give the first-round figures
+   (`verifier_catch_rate` 0.248 (0.154–0.375) of the proposer's wrong first-round specs rejected
+   or sent to a human, `verifier_false_alarm_rate` 0.132 (0.114–0.170) of its right ones, from
+   `results/2026-12-05_p2_test_summary/`), so the two pairs measure different things.
 
 #### P2 limitations
 
