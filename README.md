@@ -122,6 +122,12 @@ The table and the verdict come only from the run folders, so they can be regener
 of Drive `04_results/p2/`. The win rule (strict F1) is D29 and the base prompt is D30; the agent
 design and step budgets are D25 and D26 (`docs/DECISIONS.md`). More: `src/medrag_p2/CLAUDE.md`.
 
+**Comparison across problems** (report section 3.4 and Figure 9; the figure needs `[eda]`):
+```
+python scripts/comparison_tables.py --p1-summary results/<date>_p1_test_summary/summary.json \
+    --p2-summary results/<date>_p2_test_summary/summary.json   # -> results/<date>_p1_p2_comparison/
+```
+
 ## Exploration (EDA)
 `python scripts/profile_tables.py` writes a column profile of every Bronze table to
 `results/<date>_p3_profile/`; `notebooks/tabular_eda.ipynb` reads it. `notebooks/text_eda.ipynb`
