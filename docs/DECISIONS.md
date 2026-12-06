@@ -912,8 +912,9 @@ row per admission or per distinct value, or one value per person). `configs/p2.y
 - **Decision:**
   - Experiments stay Claude-only (D20) and no reported number changes.
   - The Ollama backend lives only inside `src/medrag_demo` and is not registered in
-    `medrag.generation.llm.BACKENDS`. It is not evaluated; the UI says results were measured
-    only for claude-opus-5-5 on MIMIC/OMOP.
+    `medrag.generation.llm.BACKENDS`. It is not evaluated. Every model output in the UI carries
+    the caveat "Measured results (report 3.1, 3.2) are for claude-opus-5-5 on MIMIC/OMOP only;
+    other models and other data are not evaluated."
   - Uploaded manuals use `source="custom"` and `kind="custom_section"`, outside the corpus
     contract (`docs/contracts.md` section 2 is unchanged). Demo chunks skip contract validation.
   - The sample's offline mode replays the saved test runs. For P1 C4 r1 the test reproduces the
