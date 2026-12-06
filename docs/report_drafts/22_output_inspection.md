@@ -123,8 +123,8 @@ that recur in all 3 repeats.
    11). The rule is close to what the ETL does (it starts at COALESCE(edregtime, admittime)), but
    the reference credits those dates to the `admissions` columns (P2-047), so they count as wrong.
    The single agent also derives `visit_detail.admitting_source_value` and
-   `discharge_to_source_value` from `careunit` in every repeat (in repeat 1 with LAG and LEAD over
-   the stays), which the ETL doesn't do.
+   `discharge_to_source_value` from `careunit` in every repeat (with LAG and LEAD over the
+   admission's stays), which the ETL doesn't do.
 3. **ETL-specific choices the reference itself calls defensible.** Six of the single agent's
    12 stable failures, and 6 of the multi-agent pipeline's 18, are on four columns where the
    OHDSI ETL made one particular choice. Both architectures:
@@ -132,11 +132,15 @@ that recur in all 3 repeats.
      `form_unit_disp` (the reference note on P2-066 calls the agents' choice "defensible");
    - call `pharmacy_id` not mapped, although the ETL joins on it to build `drug_source_value`
      (P2-054: "arguable");
-   - map `procedures_icd.chartdate`, which the ETL ignores (D24).
+   - map `procedures_icd.chartdate`, which the ETL ignores (D24; P2-076 calls mapping it to
+     `procedure_date` "defensible").
 
-   These are not listed as acceptable alternatives in the frozen reference, so they count
-   against both the strict and the lenient scores. We leave the reference unchanged (D24) and
-   report them as a limit of scoring against one ETL.
+   The frozen reference lists two of these choices as acceptable alternatives (`dose_unit_rx`
+   to `dose_unit_source_value`, P2-066; `chartdate` to `procedure_date` and
+   `procedure_datetime`, P2-076), so they count only against the strict scores. The other two
+   (`form_unit_disp` and `pharmacy_id` said not mapped) have no alternative and count against
+   both the strict and the lenient scores. We leave the reference unchanged (D24) and report
+   them as a limit of scoring against one ETL.
 4. **Domain routing.** Both architectures miss `diagnoses_icd.icd_code` to
    `observation.observation_source_value` in every repeat. They send every diagnosis code to
    `condition_occurrence`, while the ETL routes each code by its concept's domain (P2-049, D24).
