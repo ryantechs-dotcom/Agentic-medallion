@@ -403,6 +403,36 @@ def test_other_rules_fail_the_allowlist(rule):
     assert dc.sql_expression(rule, "stoptime", {"starttime", "stoptime"}) is None
 
 
+# A comment opener makes the engine skip text that the allowlist reads as a 'string', so a
+# sub-query on another table hid inside it; unbalanced parentheses close the wrapping CAST.
+@pytest.mark.parametrize("rule", [
+    "COALESCE(CAST(stoptime AS VARCHAR) /* ' */, (SELECT x FROM s.secret)::VARCHAR --'\n )",
+    "COALESCE(CAST(stoptime AS VARCHAR) --'\n, (SELECT x FROM s.secret)::VARCHAR --'\n )",
+    "stoptime--starttime", "stoptime /* starttime */",
+    "stoptime) AS VARCHAR) AS starttime, CAST((stoptime", "COALESCE(stoptime, starttime",
+    "COALESCE(CAST(stoptime AS VARCHAR), e'x')"])
+def test_comments_and_unbalanced_parentheses_fail_the_allowlist(rule):
+    columns = {"starttime", "stoptime", "e"}            # `e` would make e'...' an escape string
+    assert dc.sql_expression(rule, "stoptime", columns) is None
+
+
+def test_comment_cannot_smuggle_a_query_on_another_table():
+    con = times_db()
+    con.execute("CREATE TABLE s.secret AS SELECT 42 AS x")
+    rule = "COALESCE(CAST(stoptime AS VARCHAR) /* ' */, (SELECT x FROM s.secret)::VARCHAR --'\n )"
+    applied = dc.apply_rule(con, times_spec(), rule)
+    assert applied["executable"] is False
+    assert "42" not in json.dumps(applied)
+
+
+def test_spaced_minus_signs_and_comment_text_in_a_string_still_run():
+    rule = "COALESCE(CAST(stoptime AS VARCHAR), '-- /* none */')"
+    assert dc.sql_expression(rule, "stoptime", {"starttime", "stoptime"}) == rule
+    assert dc.sql_expression("stoptime - - 1", "stoptime", {"stoptime"}) == "stoptime - - 1"
+    typed = "COALESCE(stoptime, TIMESTAMP'2100-01-01')"
+    assert dc.sql_expression(typed, "stoptime", {"stoptime"}) == typed
+
+
 def test_expression_rule_reports_changed_null_and_preview_rows():
     rule = "CASE WHEN stoptime IS NULL OR stoptime < starttime THEN starttime ELSE stoptime END"
     applied = dc.apply_rule(times_db(), times_spec(), rule)

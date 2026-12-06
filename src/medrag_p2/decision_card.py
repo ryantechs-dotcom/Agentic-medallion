@@ -179,7 +179,11 @@ def sql_expression(rule: str, column: str, columns: set[str]) -> str | None:
     """`rule` as a SQL expression if it passes the allowlist, else None: every token is a
     literal, an operator, a word in SQL_WORDS or a column of the source table, the rule
     mentions the spec's own column, and nothing else (no `;`, quotes around names, comments,
-    dots or prose) is in it."""
+    dots or prose) is in it. `--` and `/*` are refused: the engine would read them as a comment
+    while this check reads on, so a quote inside the comment could hide SQL in a 'string'.
+    Parentheses must balance, so the rule can't close the CAST it is wrapped in. A word right
+    before a quote must be DATE or TIMESTAMP (a column named `e` would make `e'...'` an escape
+    string, which reads quotes differently)."""
     text, tokens, pos = rule.strip().rstrip("."), [], 0
     while pos < len(text):
         match = SQL_TOKEN.match(text, pos)
@@ -187,6 +191,19 @@ def sql_expression(rule: str, column: str, columns: set[str]) -> str | None:
             return None
         tokens.append(match.group())
         pos = match.end()
+    for a, b in zip(tokens, tokens[1:]):
+        if a + b in ("--", "/*"):
+            return None
+        if (b[0] == "'" and re.match(r"[A-Za-z_]", a)
+                and a.lower() not in ("date", "timestamp")):
+            return None
+    depth = 0
+    for token in tokens:
+        depth += {"(": 1, ")": -1}.get(token, 0)
+        if depth < 0:
+            return None
+    if depth:
+        return None
     words = {t.lower() for t in tokens if re.match(r"[A-Za-z_]", t)}
     if column.lower() not in words or not words <= SQL_WORDS | {c.lower() for c in columns}:
         return None
