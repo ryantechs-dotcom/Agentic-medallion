@@ -470,7 +470,9 @@ abstaining when nothing supports an answer. It was chosen over a strict "passage
 prompt on dev: the strict one turned retrieval misses into abstentions (C3 multihop 0.231 vs
 0.923), so it would have counted the retriever's failures twice. The cost is that
 out-of-scope questions get answered from general knowledge (dev hallucination 0.000 -> 0.167
-for C3). Dev results of the two prompts (one run each; 77 dev questions, 65 answerable for C2; D20):
+for C3). Dev results of the two prompts (one run each, D20). In every row, accuracy and wrong
+abstention are on the 65 answerable dev questions and hallucination on the 12 unanswerable ones;
+C2 has no hallucination figure because it skips the unanswerable questions:
 
 | Run | Accuracy (answerable) | Wrong abstain | Hallucination (unanswerable) |
 |---|---|---|---|
