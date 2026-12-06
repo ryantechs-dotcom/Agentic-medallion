@@ -1,0 +1,134 @@
+{
+  "p1": {
+    "summary": "2026-12-01_p1_test_summary",
+    "git_commit": "0b80f1e",
+    "conditions": {
+      "c1_closed_book": {
+        "folders": [
+          "2026-11-27_p1_c1_closed_book_test_r1",
+          "2026-11-27_p1_c1_closed_book_test_r2",
+          "2026-11-27_p1_c1_closed_book_test_r3"
+        ],
+        "answerable_accuracy": 0.6453900709219859,
+        "mean_input_tokens": 2016.6969696969697,
+        "mean_output_tokens": 562.5333333333333,
+        "mean_latency_s": 7.223363636363636,
+        "answer_usd_per_question": 0.018538690909090907,
+        "judge_usd_per_question": 0.009954666666666667,
+        "cache_read_share_of_input": 0.5697322330971314
+      },
+      "c2_long_context": {
+        "folders": [
+          "2026-11-27_p1_c2_long_context_test_r1",
+          "2026-11-27_p1_c2_long_context_test_r2",
+          "2026-11-27_p1_c2_long_context_test_r3"
+        ],
+        "answerable_accuracy": 0.7659574468085106,
+        "mean_input_tokens": 31652.17730496454,
+        "mean_output_tokens": 467.1276595744681,
+        "mean_latency_s": 6.6263191489361715,
+        "answer_usd_per_question": 0.1798578156028369,
+        "judge_usd_per_question": 0.012790913475177303,
+        "cache_read_share_of_input": 0.353436941223768
+      },
+      "c3_rag": {
+        "folders": [
+          "2026-11-27_p1_c3_rag_test_r1",
+          "2026-11-27_p1_c3_rag_test_r2",
+          "2026-11-27_p1_c3_rag_test_r3"
+        ],
+        "answerable_accuracy": 0.7021276595744681,
+        "mean_input_tokens": 3866.357575757576,
+        "mean_output_tokens": 466.3878787878788,
+        "mean_latency_s": 6.549018181818182,
+        "answer_usd_per_question": 0.026214990303030303,
+        "judge_usd_per_question": 0.010224757575757575,
+        "cache_read_share_of_input": 0.4826834054978624
+      },
+      "c4_rag_verify": {
+        "folders": [
+          "2026-11-27_p1_c4_rag_verify_test_r1",
+          "2026-11-27_p1_c4_rag_verify_test_r2",
+          "2026-11-27_p1_c4_rag_verify_test_r3"
+        ],
+        "answerable_accuracy": 0.851063829787234,
+        "mean_input_tokens": 8604.927272727273,
+        "mean_output_tokens": 1069.0969696969698,
+        "mean_latency_s": 13.748533333333333,
+        "answer_usd_per_question": 0.06886455393939393,
+        "judge_usd_per_question": 0.011848449696969696,
+        "cache_read_share_of_input": 0.3308673181551923
+      }
+    }
+  },
+  "p2_test": {
+    "summary": "2026-12-05_p2_test_summary",
+    "git_commit": "dde48b2",
+    "multi": {
+      "folders": [
+        "2026-12-05_p2_multi_test_r1",
+        "2026-12-05_p2_multi_test_r2",
+        "2026-12-05_p2_multi_test_r3"
+      ],
+      "n_repeats": 3,
+      "model_calls": 84.333333,
+      "tool_calls": 71.0,
+      "input_tokens": 777648.333333,
+      "output_tokens": 97684.666667,
+      "latency_s": 1004.950667,
+      "cost_usd_estimate": 6.316033,
+      "needs_human_specs": 8.666667,
+      "n_columns": 35.0,
+      "usd_per_column": 0.1804580857142857,
+      "input_tokens_per_column": 22218.523809514285
+    },
+    "single": {
+      "folders": [
+        "2026-12-05_p2_single_test_r1",
+        "2026-12-05_p2_single_test_r2",
+        "2026-12-05_p2_single_test_r3"
+      ],
+      "n_repeats": 3,
+      "model_calls": 35.333333,
+      "tool_calls": 31.333333,
+      "input_tokens": 294185.333333,
+      "output_tokens": 51577.333333,
+      "latency_s": 560.375667,
+      "cost_usd_estimate": 2.792967,
+      "needs_human_specs": 0.0,
+      "n_columns": 35.0,
+      "usd_per_column": 0.07979905714285714,
+      "input_tokens_per_column": 8405.295238085715
+    }
+  },
+  "mimic_v1_0": {
+    "schemas": [
+      "mimic_demo_v1_0_core",
+      "mimic_demo_v1_0_hosp",
+      "mimic_demo_v1_0_icu"
+    ],
+    "tables": 27,
+    "columns": 311,
+    "patients": 100,
+    "chartevents_rows": 667703
+  },
+  "stoptime": {
+    "spec_id": "prescriptions.stoptime#2",
+    "rows": 18154,
+    "null": 14,
+    "inverted": 755,
+    "over_1d": 28,
+    "share_le_24h": 0.9629139072847682,
+    "median_h": 1.0,
+    "target": "drug_exposure.drug_exposure_end_datetime",
+    "doc": "mimic/hosp__prescriptions.md",
+    "run": "2026-12-05_p2_multi_test_r1",
+    "action": "approve",
+    "edited": true,
+    "reviewer": "Jack Light",
+    "rule": "CASE WHEN stoptime IS NULL OR stoptime < starttime THEN starttime ELSE stoptime END",
+    "n_changed": 769,
+    "n_rows": 18154,
+    "note": "clamped 755 inverted and 14 null end times to the start time; the original stoptime remains in Bronze"
+  }
+}
