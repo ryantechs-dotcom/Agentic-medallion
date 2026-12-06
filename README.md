@@ -93,6 +93,8 @@ python scripts/p1_results_table.py # results/<date>_p1_test_summary/: mean (min-
 python scripts/p1_faithfulness.py  # results/<date>_p1_test_faithfulness/: hallucination, citations
 python scripts/p1_paired_tests.py  # results/<date>_p1_paired_tests/: paired intervals between conditions
 python scripts/p1_failure_table.py # results/<date>_p1_failure_table/: questions each condition gets wrong
+python scripts/p1_accuracy_figure.py --summary results/<date>_p1_test_summary/summary.json \
+    --out docs/report_drafts/figures/p1_answerable_accuracy.png   # report figure; needs [eda]
 ```
 All read the run folders and refuse mixed commits, dirty trees or incomplete runs; every
 reported number comes from their `table.md`. The repeats measure run-to-run noise on the same
@@ -114,6 +116,7 @@ python scripts/p2_verdict.py results/<date>_p2_test_summary   # the D29 win rule
 python scripts/p2_failure_table.py --split test       # -> results/<date>_p2_failure_table/
 python -m medrag_p2.decision_card --run results/<multi run folder>   # card for a needs_human spec
 python -m medrag_p2.decision_card --mock                          # labelled mock, no run needed
+python -m medrag_p2.decision_card --mock --decide approve --reviewer <name>   # same, no prompt
 ```
 The table and the verdict come only from the run folders, so they can be regenerated from a copy
 of Drive `04_results/p2/`. The win rule (strict F1) is D29 and the base prompt is D30; the agent
