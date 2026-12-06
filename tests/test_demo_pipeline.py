@@ -111,3 +111,14 @@ def test_workspace_hints_lists_tables(setup):
         assert tools.workspace_hints(con, ["nope"], 80) == tools.NO_TABLES
     finally:
         con.close()
+
+
+def test_tool_caller_holds_no_connection_across_reupload(setup):
+    ws, retriever, config = setup
+    p2 = load_config("p2")["p2"]
+    caller = tools.make_tool_caller(ws, retriever, {**config, **load_config("p2")}, p2)
+    assert caller("run_sql", {"sql": "SELECT COUNT(*) FROM bronze.patients"})["rows"] == [[3]]
+    new_ws = workspace.load_files(ws.root, [("visits.csv", b"id\n1\n2\n")])
+    out = caller("run_sql", {"sql": "SELECT COUNT(*) FROM bronze.visits"})
+    assert out["error"] is None and out["rows"] == [[2]]
+    assert new_ws.db_path == ws.db_path

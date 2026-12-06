@@ -46,8 +46,12 @@ def workspace_hints(con, schemas: list[str], max_columns: int) -> str:
     return "\n".join(lines) or NO_TABLES
 
 
-def make_raw_caller(con, retriever: Retriever, config: dict):
-    """Unguarded dispatcher over the workspace retriever and an open connection."""
+def make_raw_caller(ws: Workspace, retriever: Retriever, config: dict):
+    """Unguarded dispatcher over the workspace retriever and database.
+
+    Each SQL or profile call opens its own read-only, locked-down connection and closes it, so
+    no file handle is held between calls (a re-upload can replace the workspace database).
+    """
     def raw(name: str, args: dict) -> dict:
         if name == "search_docs":
             k = int(args.get("k") or config["retrieval"]["k"])
@@ -59,23 +63,22 @@ def make_raw_caller(con, retriever: Retriever, config: dict):
                 rest = {key: value for key, value in filters.items() if key != "source"}
                 out = search_docs(retriever, args["query"], k, rest or None)
             return out
-        if name == "run_sql":
-            cap = config["verify"]["max_rows"]
-            max_rows = min(int(args.get("max_rows") or cap), cap)
-            return run_sql(args["sql"], max_rows, config["verify"]["timeout_s"], con=con)
-        if name == "profile_column":
+        if name not in ("run_sql", "profile_column"):
+            raise ValueError(f"unknown tool {name!r}; expected one of {TOOL_NAMES}")
+        con = connect(ws)
+        try:
+            lock_down(con)
+            if name == "run_sql":
+                cap = config["verify"]["max_rows"]
+                max_rows = min(int(args.get("max_rows") or cap), cap)
+                return run_sql(args["sql"], max_rows, config["verify"]["timeout_s"], con=con)
             return profile_column(args["schema"], args["table"], args["column"],
                                   config["profile"]["top_k"], con=con)
-        raise ValueError(f"unknown tool {name!r}; expected one of {TOOL_NAMES}")
+        finally:
+            con.close()
     return raw
 
 
 def make_tool_caller(ws: Workspace, retriever: Retriever, config: dict, p2: dict) -> ToolCaller:
-    """Guarded tool caller over the workspace (the caller owns the connection's lifetime).
-
-    The connection is opened read-only with file access switched off and lives as long as
-    the returned caller; it is released when the caller is garbage-collected.
-    """
-    con = connect(ws)
-    lock_down(con)
-    return make_caller(make_raw_caller(con, retriever, config), demo_p2(ws, p2))
+    """Guarded tool caller over the workspace; it holds no database connection between calls."""
+    return make_caller(make_raw_caller(ws, retriever, config), demo_p2(ws, p2))

@@ -58,14 +58,15 @@ def ask(question: str, ws: Workspace, retriever: Retriever, config: dict, backen
         if plan["error"]:
             out["error"] = f"verify plan: {plan['error']}"
         else:
-            results = {}
+            results = []
 
             def recording_sql(query, max_rows, timeout_s):
-                results[query] = run_sql(query, max_rows, timeout_s, con=con)
-                return results[query]
+                results.append(run_sql(query, max_rows, timeout_s, con=con))
+                return results[-1]
 
-            extra, _ = checks.run_checks(queries, config, sql=recording_sql)
-            out["sql"] = [{"query": q, "result": results[q]} for q in queries]
+            extra, calls = checks.run_checks(queries, config, sql=recording_sql)
+            out["sql"] = [{"query": call["input"]["sql"], "result": result}
+                          for call, result in zip(calls, results)]
     finally:
         con.close()
     prompt = load_prompt(config["generation"]["prompt"])
