@@ -69,9 +69,19 @@ def test_review_approve_value_mapping(setup, spec):
     assert out["decision"]["action"] == "approve"
     lines = (ws.root / "decisions.jsonl").read_text(encoding="utf-8").splitlines()
     assert len(lines) == 1 and json.loads(lines[0])["spec_id"] == "patients.gender"
-    with (ws.root / "silver" / "patients.gender.csv").open(encoding="utf-8") as fh:
+    with (ws.root / "silver" / out["decision"]["preview_csv"]).open(encoding="utf-8") as fh:
         silver = {row["source_value"]: row["silver_value"] for row in csv.DictReader(fh)}
     assert silver == {"F": "8532", "M": "8507"}
+
+
+def test_reapproval_with_another_rule_keeps_both_previews(setup, spec):
+    ws = setup[0]
+    first = pipeline.review(ws, spec, "approve", "tester", "F -> 8532, M -> 8507, else 0")
+    second = pipeline.review(ws, spec, "approve", "tester", "F -> 1, else 0")
+    names = [first["decision"]["preview_csv"], second["decision"]["preview_csv"]]
+    assert names[0] != names[1]
+    assert all(name.startswith("patients.gender__") for name in names)
+    assert sorted(p.name for p in (ws.root / "silver").iterdir()) == sorted(names)
 
 
 def test_review_replayed_spec_logs_run_and_drops_grade(setup, spec):

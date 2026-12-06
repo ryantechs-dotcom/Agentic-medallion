@@ -48,8 +48,9 @@ No file in `src/medrag`, `src/medrag_p2` or `src/medrag_p3` was changed; the dem
   `wrong`, next to the run's strict and lenient precision and F1 from `metrics.json`.
 - **4 Review:** decision cards from `medrag_p2.decision_card` (`render_card` for the text,
   `apply_rule` for the Silver preview, `decide` for the logged decision). Decisions are appended
-  to `decisions.jsonl` in the workspace and approved rules write `silver/<spec_id>.csv`. Gold is
-  not built.
+  to `decisions.jsonl` in the workspace and approved rules write
+  `silver/<spec_id>__<rule hash>.csv`, so a re-approval with another rule keeps the earlier
+  preview. Gold is not built.
 
 ## Model modes and limits
 Offline replays the saved test runs for the sample (needs

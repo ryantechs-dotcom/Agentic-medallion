@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import copy
 import csv
+import hashlib
 import time
 
 import medrag_p2
 from medrag.evaluation.runner import append_jsonl
 from medrag.generation import load_prompt
-from medrag.generation.llm import model_settings
-from medrag.generation.llm import answer
+from medrag.generation.llm import answer, model_settings
 from medrag.retrieval.base import Retriever, search_docs
 from medrag.verify import checks
 from medrag.verify.sql_tool import lock_down, run_sql
@@ -52,28 +52,33 @@ def ask(question: str, ws: Workspace, retriever: Retriever, config: dict, backen
     passages = [{"id": c["chunk_id"], "doc": c["doc"], "section": c["section"],
                  "text": c["text"]} for c in found["chunks"]]
     out["passages"] = passages
+    # No connection is held during the model calls: one for the hints, one for the checks.
     con = connect(ws)
     try:
-        lock_down(con)
         hints = tools.workspace_hints(con, ws.schemas, config["verify"]["max_hint_columns"])
-        plan_prompt = load_prompt(config["verify"]["plan_prompt"])
-        queries, plan = checks.plan_queries(question, passages, hints, run_config, plan_prompt,
-                                            backend)
-        extra = []
-        if plan["error"]:
-            out["error"] = f"verify plan: {plan['error']}"
-        else:
-            results = []
+    finally:
+        con.close()
+    plan_prompt = load_prompt(config["verify"]["plan_prompt"])
+    queries, plan = checks.plan_queries(question, passages, hints, run_config, plan_prompt,
+                                        backend)
+    extra = []
+    if plan["error"]:
+        out["error"] = f"verify plan: {plan['error']}"
+    else:
+        results = []
+        con = connect(ws)
+        try:
+            lock_down(con)
 
             def recording_sql(query, max_rows, timeout_s):
                 results.append(run_sql(query, max_rows, timeout_s, con=con))
                 return results[-1]
 
             extra, calls = checks.run_checks(queries, config, sql=recording_sql)
-            out["sql"] = [{"query": call["input"]["sql"], "result": result}
-                          for call, result in zip(calls, results)]
-    finally:
-        con.close()
+        finally:
+            con.close()
+        out["sql"] = [{"query": call["input"]["sql"], "result": result}
+                      for call, result in zip(calls, results)]
     prompt = load_prompt(config["generation"]["prompt"])
     result = answer(question, passages + extra, run_config, prompt, backend)
     out.update(answer=result["answer"], citations=result["citations"],
@@ -131,11 +136,16 @@ def card_text(spec: dict, qid: str, impact: dict | None = None) -> str:
     return decision_card.render_card(card_for(spec, qid), impact)
 
 
-def write_silver(ws: Workspace, spec_id: str, applied: dict) -> str:
-    """Write the approved rule's preview rows to `<workspace>/silver/<spec_id>.csv`."""
+def write_silver(ws: Workspace, spec_id: str, rule: str, applied: dict) -> str:
+    """Write the approved rule's preview rows to `<workspace>/silver/<spec_id>__<hash>.csv`.
+
+    The rule's hash is in the name, so approving the same spec again with another rule keeps
+    the earlier preview that the earlier decision line points at.
+    """
     out = ws.root / "silver"
     out.mkdir(parents=True, exist_ok=True)
-    path = out / f"{spec_id}.csv"
+    tag = hashlib.sha256(rule.encode()).hexdigest()[:8]
+    path = out / f"{spec_id}__{tag}.csv"
     with open(path, "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=["source_value", "n", "silver_value"])
         writer.writeheader()
@@ -156,10 +166,11 @@ def review(ws: Workspace, spec: dict, action: str, reviewer: str, rule: str | No
     qid = f"{spec['source_schema']}.{spec['source_table']}"
     card = card_for(spec, qid)
     applied = None
+    used_rule = rule or spec["transform_rule"]
     if action == "approve":
         con = connect(ws)
         try:
-            applied = decision_card.apply_rule(con, spec, rule or spec["transform_rule"])
+            applied = decision_card.apply_rule(con, spec, used_rule)
         finally:
             con.close()
         if not applied["executable"]:
@@ -167,7 +178,8 @@ def review(ws: Workspace, spec: dict, action: str, reviewer: str, rule: str | No
     decision = decision_card.decide(card, action, reviewer, rule, applied=applied,
                                     source=source or ws.root.name)
     if applied is not None:
-        decision["preview_csv"] = write_silver(ws, spec["spec_id"], applied)
+        # written before the decision line, which names it
+        decision["preview_csv"] = write_silver(ws, spec["spec_id"], used_rule, applied)
     ws.root.mkdir(parents=True, exist_ok=True)
     append_jsonl(ws.root / "decisions.jsonl", decision)
     return {"decision": decision, "applied": applied}
