@@ -76,7 +76,7 @@ MIMIC documentation describes v2.x.
 We study two comparisons. Problem 1 asks whether retrieval, and then data verification, improves
 answers to documentation questions. Problem 2 asks whether splitting schema mapping into agents,
 with a separate verifier role, maps source columns to OMOP better than a single agent with the same
-tools. A third comparison, conflict classification, was scoped out (section 3.3, D28). Section 2
+tools. A third comparison, conflict classification, was scoped out (section 3.3). Section 2
 describes the data, sections 3.1 and 3.2 the two comparisons, section 4 how the system would be run
 and monitored, sections 5 and 6 the source code and how we ran the project, and section 7
 concludes. "Dn" (D1, D2, ...) refers to entry n of our decision log (`docs/DECISIONS.md`), and
