@@ -111,6 +111,7 @@ python -m medrag_p2.run --arch multi --split test --repeat 1 --confirm-test    #
 python -m medrag_p2.run --arch multi --split test --repeat 2 --confirm-test --resume   # finish a stopped run
 python scripts/p2_results_table.py --split test        # -> results/<date>_p2_test_summary/
 python scripts/p2_verdict.py results/<date>_p2_test_summary   # the D29 win rule -> verdict.json
+python scripts/p2_failure_table.py --split test       # -> results/<date>_p2_failure_table/
 python -m medrag_p2.decision_card --run results/<multi run folder>   # card for a needs_human spec
 python -m medrag_p2.decision_card --mock                          # labelled mock, no run needed
 ```
