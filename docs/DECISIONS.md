@@ -768,11 +768,14 @@ merge (as for #2, D17).
   warning or an error (`tables_with_warning` and `tables_with_error` empty), so the budgets
   stay as they are for the test runs.
 
-## D27 - DECIDED (Ryan, 2026-11-27; reviewed by Nikhil, 2026-12-05): P1 final test results (#17)
-Merged without Nikhil's review (#17 owner) to unblock #23 and #24; Nikhil's review
-followed the merge (as for #2, D17).
-- **Status:** DECIDED after Nikhil's review as the #17 owner (PR for this entry). No number
-  or finding above changed.
+## D27 - DECIDED (Ryan, 2026-12-05; proposed 2026-11-27): P1 final test results (#17)
+Merged as PROPOSED on 2026-11-27 without Nikhil's review (#17 owner) to unblock #23 and #24
+(as for #2, D17).
+- **Status:** DECIDED by Ryan on 2026-12-05 and merged with admin rights for the deadline,
+  without Nikhil's review; he can amend it in a follow-up entry. Decided after the 12 test
+  runs, with no retuning: no number or finding below changed, the gold answers
+  (`eval/questions.csv`), prompts and corpus the runs used are unchanged since 0b80f1e, and
+  the P1 config changes since then are comments only.
 - **Runs:** C1-C4 on the test split, 3 repeats each (12 folders,
   `results/2026-11-27_p1_<condition>_test_r{1,2,3}`), all at commit 0b80f1e with a clean tree,
   `claude-opus-5-5` through the seat (D20), judged with `judge_v1` (D22) at the same commit.
