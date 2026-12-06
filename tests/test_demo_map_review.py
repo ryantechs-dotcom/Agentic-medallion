@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import json
 
 import pytest
@@ -9,9 +10,8 @@ import pytest
 from medrag.config import load_config
 from medrag.contracts import validate
 from medrag.generation import load_prompt
-from medrag_demo import PROMPT_DIR, docs, pipeline, workspace
+from medrag_demo import PROMPT_DIR, backends, docs, pipeline, workspace
 from medrag_p2 import PROMPT_DIR as P2_PROMPT_DIR
-from medrag_p2.run import fake_complete
 
 MANUAL = b"# Patients\n\nThe patients table has id and gender columns.\n"
 SETTINGS = {"model": "fake", "timeout_s": 5}
@@ -44,12 +44,14 @@ def bad_backend(system, user, schema, settings):
 
 def test_map_table_fake_backend(setup):
     ws, retriever, config = setup
-    result = pipeline.map_table(ws, "patients", "bronze", retriever, config, fake_complete,
-                                SETTINGS, "a toy file")
+    result = pipeline.map_table(ws, "patients", "bronze", retriever, config,
+                                backends.offline_map_complete, SETTINGS, "a toy file")
     for key in ("specs", "tool_calls", "usage", "model_calls", "latency_s", "error", "warning",
                 "n_dropped_specs"):
         assert key in result
     assert result["error"] is None
+    assert [s["source_column"] for s in result["specs"]] == ["id", "gender"]
+    assert {s["mapping_type"] for s in result["specs"]} == {"not_mapped"}
 
 
 def test_map_table_bad_model_output(setup):
@@ -67,7 +69,21 @@ def test_review_approve_value_mapping(setup, spec):
     assert out["decision"]["action"] == "approve"
     lines = (ws.root / "decisions.jsonl").read_text(encoding="utf-8").splitlines()
     assert len(lines) == 1 and json.loads(lines[0])["spec_id"] == "patients.gender"
-    assert (ws.root / "silver" / "patients.gender.csv").is_file()
+    with (ws.root / "silver" / "patients.gender.csv").open(encoding="utf-8") as fh:
+        silver = {row["source_value"]: row["silver_value"] for row in csv.DictReader(fh)}
+    assert silver == {"F": "8532", "M": "8507"}
+
+
+def test_review_replayed_spec_logs_run_and_drops_grade(setup, spec):
+    ws = setup[0]
+    out = pipeline.review(ws, {**spec, "grade": "gold"}, "reject", "tester", None,
+                          source="2026-12-05_p2_single_test_r1")
+    decision = out["decision"]
+    assert decision["source"] == "2026-12-05_p2_single_test_r1"
+    assert "grade" not in decision["spec"]
+    logged = json.loads((ws.root / "decisions.jsonl").read_text(encoding="utf-8"))
+    assert "grade" not in logged["spec"] and logged["source"] == decision["source"]
+    assert pipeline.review(ws, spec, "reject", "tester", None)["decision"]["source"] == "ws"
 
 
 def test_review_unexecutable_rule(setup, spec):

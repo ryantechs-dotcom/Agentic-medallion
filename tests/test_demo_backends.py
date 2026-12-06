@@ -8,7 +8,7 @@ import pytest
 
 from medrag.generation import llm
 from medrag_demo import backends
-from medrag_p2 import run as p2_run
+from medrag_p2 import agents
 
 SETTINGS = {"model": "llama3.1:8b", "effort": "low", "timeout_s": 5, "max_turns": 1}
 SCHEMA = llm.ANSWER_SCHEMA
@@ -83,7 +83,20 @@ def test_ollama_models_lists_names(monkeypatch):
 
 def test_pick_offline_ask_and_map():
     assert backends.pick("offline", CONFIG, task="ask")[0] is llm.fake_complete
-    assert backends.pick("offline", CONFIG, task="map")[0] is p2_run.fake_complete
+    assert backends.pick("offline", CONFIG, task="map")[0] is backends.offline_map_complete
+
+
+def test_offline_map_complete_one_unmapped_spec_per_column():
+    task = agents.table_task({"schema": "bronze", "table": "t", "n_rows": 2, "columns": [
+        {"name": "id", "dtype": "BIGINT"}, {"name": "amount", "dtype": "DECIMAL(18,3)"}]})
+    user = agents.render_user(task, [], 3)
+    out = backends.offline_map_complete("sys", user, agents.step_schema("single"), {})
+    assert out["error"] is None
+    assert agents.check_step(out["data"], "single") is None
+    specs = out["data"]["output"]["specs"]
+    assert [s["source_column"] for s in specs] == ["id", "amount"]
+    assert all(s["mapping_type"] == "not_mapped" and s["target_table"] is None
+               and s["transform_rule"] == "" and s["confidence"] == 0.0 for s in specs)
 
 
 def test_pick_claude_cli_uses_model_settings():

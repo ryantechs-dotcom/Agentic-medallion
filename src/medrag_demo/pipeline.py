@@ -143,12 +143,16 @@ def write_silver(ws: Workspace, spec_id: str, applied: dict) -> str:
     return path.name
 
 
-def review(ws: Workspace, spec: dict, action: str, reviewer: str, rule: str | None) -> dict:
+def review(ws: Workspace, spec: dict, action: str, reviewer: str, rule: str | None,
+           source: str | None = None) -> dict:
     """Record a reviewer's decision; an approved executable rule also writes its Silver CSV.
 
     Returns {"decision", "applied"}. A rule that cannot run gives decision None (nothing is
-    logged or written) so the page can show the reason and offer edit or reject.
+    logged or written) so the page can show the reason and offer edit or reject. `source` is
+    the run folder of a replayed spec (default: the workspace name). A replay `grade` is
+    display-only and is not logged with the spec.
     """
+    spec = {key: value for key, value in spec.items() if key != "grade"}
     qid = f"{spec['source_schema']}.{spec['source_table']}"
     card = card_for(spec, qid)
     applied = None
@@ -161,7 +165,7 @@ def review(ws: Workspace, spec: dict, action: str, reviewer: str, rule: str | No
         if not applied["executable"]:
             return {"decision": None, "applied": applied}
     decision = decision_card.decide(card, action, reviewer, rule, applied=applied,
-                                    source=ws.root.name)
+                                    source=source or ws.root.name)
     if applied is not None:
         decision["preview_csv"] = write_silver(ws, spec["spec_id"], applied)
     ws.root.mkdir(parents=True, exist_ok=True)

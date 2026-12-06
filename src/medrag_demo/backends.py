@@ -8,16 +8,18 @@ dict described in that module's docstring. `ollama` is imported lazily, so this 
 from __future__ import annotations
 
 import json
+import re
 
 from medrag.generation import llm
 from medrag.generation.llm import Backend
-from medrag_p2 import run as p2_run
 
 MODEL_CHOICES = ("offline", "claude_cli", "ollama")
 RESULTS_CAVEAT = (
     "Measured results (report 3.1, 3.2) are for claude-opus-5-5 on MIMIC/OMOP only; other "
     "models and other data are not evaluated."
 )
+# A column line of `medrag_p2.agents.table_task`: "- name (dtype)"
+COLUMN_LINE = re.compile(r"^- (.+?) \((.+)\)$")
 CLOUD_NOTICE = (
     "Claude Code sends the question, passages and SQL results to Anthropic. Check your "
     "data-use agreement before using it on non-public data (report 4.1)."
@@ -69,11 +71,27 @@ def ollama_complete(system: str, user: str, schema: dict, settings: dict) -> dic
     return result
 
 
+def offline_map_complete(system: str, user: str, schema: dict, settings: dict) -> dict:
+    """Backend for offline mapping (no model call): finish at once with one placeholder spec
+    per column of the table in the task, unmapped with an empty rule, so the reviewer can type
+    a rule on page 4 and see the Silver preview."""
+    key = next(iter(schema["properties"]["output"]["properties"]))
+    task = user.split("\n\n", 1)[0]  # agents.render_user puts the task first
+    columns = [match.group(1) for match in map(COLUMN_LINE.match, task.splitlines()) if match]
+    specs = [{"source_column": column, "target_table": None, "target_field": None,
+              "mapping_type": "not_mapped", "target_type": None, "transform_rule": "",
+              "evidence": [], "confidence": 0.0} for column in columns]
+    return {"data": {"action": "finish", "tool": "", "tool_input_json": "",
+                     "output": {key: specs if key == "specs" else []}},
+            "usage": {"input_tokens": 0, "output_tokens": 0}, "model": "offline",
+            "cost_usd": 0.0, "error": None}
+
+
 def pick(choice: str, config: dict, ollama_model: str | None = None,
          task: str = "ask") -> tuple[Backend, dict]:
     """The (backend, settings) pair for a UI choice; settings have the `model_settings` shape."""
     if choice == "offline":
-        backend = p2_run.fake_complete if task == "map" else llm.fake_complete
+        backend = offline_map_complete if task == "map" else llm.fake_complete
         return backend, llm.model_settings(config)
     if choice == "claude_cli":
         return llm.claude_cli_complete, llm.model_settings(config)

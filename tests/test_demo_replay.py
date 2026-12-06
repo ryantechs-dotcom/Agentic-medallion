@@ -90,18 +90,24 @@ def test_available_true(fake_results):
     assert replay.available(results) == {"ask": True, "map": False}
 
 
-def test_replay_tables_marks_right_and_wrong(tmp_path):
+def test_replay_tables_grades_gold_alternative_wrong(tmp_path):
     results = tmp_path / "results"
     specs = [{"source_table": "t", "source_column": "a", "target_table": "person",
               "target_field": "year"},
              {"source_table": "t", "source_column": "b", "target_table": "visit",
-              "target_field": "other"}]
+              "target_field": "other"},
+             {"source_table": "t", "source_column": "c", "target_table": "visit",
+              "target_field": "alt"},
+             {"source_table": "t", "source_column": "zz", "target_table": None,
+              "target_field": None}]
     write_jsonl(results / replay.REPLAY_RUNS["map"] / "outputs.jsonl",
                 [{"qid": "s.t", "table": "t", "specs": specs}])
-    gt_rows = [gt_row("a", "person", "year"), gt_row("b", "visit", "id")]
+    gt_rows = [gt_row("a", "person", "year"), gt_row("b", "visit", "id"),
+               {**gt_row("c", "visit", "id"), "acceptable_alternatives": "visit.alt"}]
     tables = replay.replay_tables(results, gt_rows)
-    assert [s["right"] for s in tables["t"]["specs"]] == [True, False]
-    assert "right" not in specs[0]
+    assert [s["grade"] for s in tables["t"]["specs"]] == [
+        "gold", "wrong", "alternative", "wrong"]
+    assert "grade" not in specs[0]
 
 
 # Agreement with the saved metrics behind the report (skipped when the runs are absent)
@@ -149,4 +155,10 @@ def test_replay_p2_matches_saved_metrics():
     assert metrics["overall"]["n_specs"] == saved["overall"]["n_specs"]
     assert metrics["overall"]["n_columns"] == saved["overall"]["n_columns"]
     tables = replay.replay_tables(PROJECT_ROOT / "results", test_rows)
-    assert sum(len(t["specs"]) for t in tables.values()) == saved["overall"]["n_specs"]
+    n_specs = saved["overall"]["n_specs"]
+    assert sum(len(t["specs"]) for t in tables.values()) == n_specs
+    grades = [s["grade"] for t in tables.values() for s in t["specs"]]
+    # strict precision counts gold pairs only; lenient also acceptable alternatives
+    assert grades.count("gold") == round(saved["overall"]["precision"] * n_specs)
+    assert grades.count("gold") + grades.count("alternative") == round(
+        saved["overall"]["precision_lenient"] * n_specs)

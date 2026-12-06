@@ -14,7 +14,9 @@ GOLD_NOTE = ("**Gold** - Proposed, not built: business aggregates over approved 
 def review_one(ws, spec: dict, reviewer: str) -> None:
     qid = f"{spec['source_schema']}.{spec['source_table']}"
     reviews = st.session_state.setdefault(state.REVIEWS, {})
-    with st.expander(f"{spec['spec_id']} -> {spec['target_table']}.{spec['target_field']}"):
+    mapped = spec["target_table"] and spec["target_field"]
+    target = f"{spec['target_table']}.{spec['target_field']}" if mapped else "(not mapped)"
+    with st.expander(f"{spec['spec_id']} -> {target}"):
         st.code(pipeline.card_text(spec, qid), language="text")
         rule = st.text_input("Transform rule", value=spec["transform_rule"],
                              key=f"rule_{spec['spec_id']}")
@@ -24,7 +26,8 @@ def review_one(ws, spec: dict, reviewer: str) -> None:
         if action and not reviewer.strip():
             st.warning("Enter a reviewer name above first.")
         elif action:
-            reviews[spec["spec_id"]] = pipeline.review(ws, spec, action, reviewer, rule)
+            reviews[spec["spec_id"]] = pipeline.review(ws, spec, action, reviewer, rule,
+                                                       source=state.review_source())
         outcome = reviews.get(spec["spec_id"])
         if outcome is None:
             return

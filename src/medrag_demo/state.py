@@ -245,16 +245,24 @@ def replay_question_rows() -> list[dict]:
     return replay.replay_questions(results_dir(), ask_config())
 
 
-def run_metrics() -> dict | None:
-    path = results_dir() / replay.REPLAY_RUNS["ask"] / "metrics.json"
+def run_metrics(key: str = "ask") -> dict | None:
+    """The saved metrics.json of the replay run `key` ("ask" or "map"), or None."""
+    path = results_dir() / replay.REPLAY_RUNS[key] / "metrics.json"
     if not path.is_file():
         return None
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def review_source() -> str | None:
+    """The run folder to log as a decision's source when the specs under review are replayed."""
+    if str(st.session_state.get(SPEC_TOKEN, "")).startswith("replay:"):
+        return replay.REPLAY_RUNS["map"]
+    return None
+
+
 @st.cache_data(show_spinner=False)
 def replay_table_rows() -> dict[str, dict] | None:
-    """Replayed P2 test tables with right/wrong marks; None when ground truth is missing."""
+    """Replayed P2 test tables with graded specs; None when ground truth is missing."""
     from medrag_p2.run import load_ground_truth
 
     try:

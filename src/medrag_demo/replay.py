@@ -1,7 +1,9 @@
 """Replay of the saved P1 and P2 runs behind the report, graded with no model calls.
 
 Nothing is re-run: answers, SQL, specs and judge verdicts are read from the run folders. The
-P2 right/wrong marks are recomputed deterministically from the frozen ground truth.
+P2 grades are recomputed deterministically from the frozen ground truth: `gold` (a gold pair,
+what strict precision counts), `alternative` (only an acceptable alternative, which lenient
+precision also counts) or `wrong`.
 """
 
 from __future__ import annotations
@@ -11,10 +13,11 @@ import json
 from pathlib import Path
 
 from medrag.evaluation.runner import load_eval_rows
-from medrag_p2.scoring import gold_index, is_right
+from medrag_p2.scoring import gold_index, target_of
 
 REPLAY_RUNS = {"ask": "2026-11-27_p1_c4_rag_verify_test_r1",
                "map": "2026-12-05_p2_single_test_r1"}
+GRADES = ("gold", "alternative", "wrong")
 
 
 def read_jsonl(path: Path) -> list[dict]:
@@ -64,14 +67,25 @@ def replay_ask(row: dict) -> dict:
             "verdict": row.get("verdict"), "rationale": row.get("rationale")}
 
 
+def grade(spec: dict, index: dict) -> str:
+    """`gold`, `alternative` or `wrong`, as `medrag_p2.scoring.pair_metrics` counts a spec."""
+    gold = index.get((spec["source_table"], spec["source_column"]))
+    target = target_of(spec)
+    if gold and target in gold["pairs"]:
+        return "gold"
+    if gold and target in gold["alternatives"]:
+        return "alternative"
+    return "wrong"
+
+
 def replay_tables(results_dir: Path, gt_rows: list[dict]) -> dict[str, dict]:
-    """Table -> saved mapping output, each spec marked `right` against the ground truth."""
+    """Table -> saved mapping output, each spec given a `grade` against the ground truth."""
     index = gold_index(gt_rows)
     tables = {}
     for output in read_jsonl(Path(results_dir) / REPLAY_RUNS["map"] / "outputs.jsonl"):
         output = copy.deepcopy(output)
         for spec in output.get("specs", []):
-            spec["right"] = is_right(spec, index)
+            spec["grade"] = grade(spec, index)
         tables[output["table"]] = output
     return tables
 
