@@ -96,7 +96,7 @@ Foundation models have also been applied to data-wrangling tasks, including sche
 
 ## 2. EDA: data and exploratory analysis
 
-### Sources
+### 2.1 Sources
 
 The project uses one deliberately messy source of record (MIMIC-IV), the same patients after an
 expert ETL into a standard model (OMOP), and a documentation-heavy survey (NHANES). All data is a
@@ -117,7 +117,7 @@ Both MIMIC releases and the OMOP demo cover the same 100 patients. The largest t
 1,270 section-level records: 432 from the NHANES codebooks, 405 from the MIMIC documentation and
 433 from the OMOP specification (corpus_v1).
 
-### What the data looks like
+### 2.2 What the data looks like
 
 **The documentation and the data disagree on schema version.** The OMOP demo was built from MIMIC
 v1.0, whereas current MIMIC documentation describes v2.x, where `core` is merged into `hosp`. Of
@@ -176,7 +176,7 @@ We keep the snapshot as is and treat this as a Silver-layer rule (decision D10).
 `subject_id` values, and none of the 46 MIMIC tables with a `subject_id` holds a patient outside
 the 100-patient demo list.
 
-### What the documentation text looks like
+### 2.3 What the documentation text looks like
 
 **The corpus.** The 1,270 records come from 53 documents: 405 MIMIC sections, 433 OMOP records
 (396 field rows and 37 table rows) and 432 NHANES records (319 variables and 113 narrative
@@ -259,7 +259,7 @@ a short label alone can mislead, so retrieval needs the question text and answer
 
 *Figure 7. The 132 evaluation questions by type (lookup 65, multihop 24, conflict 23, unanswerable 20), source (NHANES 52, MIMIC 44, OMOP 19, cross-source 17), split (77 dev, 55 test), `needs_data` (22 yes), `guessable` (31 yes), and question length in tokens by type.*
 
-### Inspection of generated outputs
+### 2.4 Inspection of generated outputs
 
 The final test runs produced the answers and mapping specs we inspected: 55 test questions per condition and repeat for Problem 1 (four conditions, three repeats), and mapping specs for 35 test columns for Problem 2 (two designs, three repeats). We looked for what the rubric names: wrong answers, abstentions on questions the manual does answer, hallucinations on questions it does not, and errors that recur. A failure is *stable* if it occurs in every repeat of its condition. The figures of the embeddings are in the previous subsection.
 
@@ -392,7 +392,7 @@ that recur in all 3 repeats.
   target and a wrong rule counts as a hit.
 - Spec kinds use the target alone. A spec with the right target for the wrong reason is a hit.
 
-### Consequences for the medallion layers
+### 2.5 Consequences for the medallion layers
 
 - **Bronze** keeps every table unchanged and records a column profile (type, null count,
   distinct count, special codes) so that later layers can check claims against the data.
@@ -403,7 +403,7 @@ that recur in all 3 repeats.
 - **Gold** definitions (for example what counts as "diabetes") depend on one team's judgment and
   are not decided by this profile.
 
-### Limitations
+### 2.6 Limitations
 
 - Only 100 patients, so distribution checks are weak and rare codes may appear once or never.
 - The OMOP demo is one ETL team's set of choices, not universal truth; its empty tables and
@@ -412,7 +412,7 @@ that recur in all 3 repeats.
 - Special codes come from the codebook text of the 2017-2018 cycle; variable names and codes
   change in other cycles.
 
-### Reproducibility
+### 2.7 Reproducibility
 
 Tabular numbers: profile run `2026-11-10_p3_profile` (code commit `980202f`, data snapshot v1, corpus_v1 sha256 `6333aa6e...`), built by `scripts/profile_tables.py` and `notebooks/tabular_eda.ipynb`.
 
