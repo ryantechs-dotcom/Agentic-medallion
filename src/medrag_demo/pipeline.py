@@ -1,16 +1,21 @@
-"""The demo's ask pipeline: condition 4 (retrieve, plan SQL checks, run them, answer)."""
+"""The demo's pipeline: ask (condition 4) and map a table / review specs into Silver."""
 
 from __future__ import annotations
 
 import copy
+import csv
 import time
 
+import medrag_p2
+from medrag.evaluation.runner import append_jsonl
 from medrag.generation import load_prompt
+from medrag.generation.llm import model_settings
 from medrag.generation.llm import answer
 from medrag.retrieval.base import Retriever, search_docs
 from medrag.verify import checks
 from medrag.verify.sql_tool import lock_down, run_sql
-from medrag_demo import tools
+from medrag_p2 import agents, decision_card, run as p2_run
+from medrag_demo import PROMPT_DIR, tools
 from medrag_demo.workspace import Workspace, connect
 
 
@@ -80,3 +85,85 @@ def ask(question: str, ws: Workspace, retriever: Retriever, config: dict, backen
             f"{out['error']}; answer: {result['error']}")
     out["latency_s"] = round(time.perf_counter() - start, 3)
     return out
+
+
+def demo_prompts(source_description: str, schemas: list[str],
+                 is_sample: bool = False) -> dict:
+    """Prompts for the mapping agent; the sample keeps the frozen `base_v2` unchanged."""
+    if is_sample:
+        base = load_prompt("base_v2", medrag_p2.PROMPT_DIR)
+    else:
+        base = load_prompt("base_demo_v1", PROMPT_DIR)
+        # str.replace, not str.format: the prompt text contains JSON braces
+        base["text"] = (base["text"].replace("{source_description}", source_description)
+                        .replace("{schemas}", ", ".join(schemas)))
+    return {"base": base, "single": load_prompt("single_v1", medrag_p2.PROMPT_DIR)}
+
+
+def map_table(ws: Workspace, table: str, schema: str, retriever: Retriever, config: dict,
+              backend, settings: dict, source_description: str) -> dict:
+    """Propose OMOP specs for every column of `schema.table` with the single agent."""
+    con = connect(ws)
+    try:
+        description = p2_run.describe_table(con, schema, table)
+    finally:
+        con.close()
+    prompts = demo_prompts(source_description, ws.schemas, ws.is_sample)
+    caller = tools.make_tool_caller(ws, retriever, config, config["p2"])
+    start = time.perf_counter()
+    result = agents.run_single(description, prompts, with_settings(backend, settings),
+                               model_settings(config_for(settings, config)), caller,
+                               config["p2"])
+    result["latency_s"] = round(time.perf_counter() - start, 3)
+    # run_single reports a `warnings` list; pages read one `warning` string
+    result["warning"] = "; ".join(result["warnings"]) or None
+    return result
+
+
+def card_for(spec: dict, qid: str) -> dict:
+    """A decision card for a single-agent spec (it has no verifier history)."""
+    return {"spec_id": spec["spec_id"], "qid": qid, "mock": False, "spec": spec,
+            "first_proposal": None, "verdicts": []}
+
+
+def card_text(spec: dict, qid: str, impact: dict | None = None) -> str:
+    """The decision card as text, so pages need not import medrag_p2."""
+    return decision_card.render_card(card_for(spec, qid), impact)
+
+
+def write_silver(ws: Workspace, spec_id: str, applied: dict) -> str:
+    """Write the approved rule's preview rows to `<workspace>/silver/<spec_id>.csv`."""
+    out = ws.root / "silver"
+    out.mkdir(parents=True, exist_ok=True)
+    path = out / f"{spec_id}.csv"
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=["source_value", "n", "silver_value"])
+        writer.writeheader()
+        writer.writerows(applied["rows"])
+    return path.name
+
+
+def review(ws: Workspace, spec: dict, action: str, reviewer: str, rule: str | None) -> dict:
+    """Record a reviewer's decision; an approved executable rule also writes its Silver CSV.
+
+    Returns {"decision", "applied"}. A rule that cannot run gives decision None (nothing is
+    logged or written) so the page can show the reason and offer edit or reject.
+    """
+    qid = f"{spec['source_schema']}.{spec['source_table']}"
+    card = card_for(spec, qid)
+    applied = None
+    if action == "approve":
+        con = connect(ws)
+        try:
+            applied = decision_card.apply_rule(con, spec, rule or spec["transform_rule"])
+        finally:
+            con.close()
+        if not applied["executable"]:
+            return {"decision": None, "applied": applied}
+    decision = decision_card.decide(card, action, reviewer, rule, applied=applied,
+                                    source=ws.root.name)
+    if applied is not None:
+        decision["preview_csv"] = write_silver(ws, spec["spec_id"], applied)
+    ws.root.mkdir(parents=True, exist_ok=True)
+    append_jsonl(ws.root / "decisions.jsonl", decision)
+    return {"decision": decision, "applied": applied}
