@@ -33,3 +33,9 @@ logs/
 .claude/settings.local.json
 *.egg-info/
 .pytest_cache/
+
+# Slide decks: built decks live on the team Drive (07_report/); scripts in docs/28_deck_build/
+docs/28_deck_build/out/
+docs/archive/
+docs/course/
+~$*
