@@ -1890,6 +1890,7 @@ async function main() {
     pres.addSection({ title: section });
     fns.forEach((fn) => fn());
   }
+  fs.mkdirSync(path.dirname(OUT), { recursive: true });
   await pres.writeFile({ fileName: OUT });
   await applyTheme(OUT, { name: THEME.name, colors: THEME.colors });
   console.log(`wrote ${OUT} (${THEME.name})`);

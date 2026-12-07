@@ -131,7 +131,8 @@ const N_GT_TEST_COLS = new Set(
 ).size;
 const N_PROF_TABLES = new Set(PROFILE_ROWS.map((r) => `${r.schema}.${r.table}`)).size;
 const N_PROF_COLS = PROFILE_ROWS.length;
-const N_CHUNKS = 1325; // corpus_v1 records split at max_chunk_tokens=300 (DECISIONS D18/D21)
+// Structure-aware chunks of corpus_v1 (max_chunk_tokens=300, D18/D21), as indexed by C3.
+const N_CHUNKS = readJson("results/2026-11-18_p1_retrieval_hybrid/metrics.json").n_chunks;
 
 const COND = {
   c1: "c1_closed_book",
@@ -330,7 +331,8 @@ function slide1Title() {
       color: "D5DCE4", margin: 0, valign: "top", isTextBox: true, objectName: "title-sub",
     }
   );
-  s.addText("Proof-Point Testbed: MIMIC-IV  \u00b7  OMOP CDM  \u00b7  CDC NHANES  |  105 Tables  \u00b7  1,335 Columns  \u00b7  1,270 Doc Sections", {
+  s.addText("Proof-Point Testbed: MIMIC-IV  \u00b7  OMOP CDM  \u00b7  CDC NHANES  |  "
+    + `${N_PROF_TABLES} Tables  \u00b7  ${fmt(N_PROF_COLS)} Columns  \u00b7  ${fmt(CORPUS.records)} Doc Sections`, {
     x: 0.8, y: 6.22, w: 8.0, h: 0.32, fontSize: 11.5, fontFace: FONT.body,
     color: "9AA6B4", margin: 0, isTextBox: true, objectName: "title-meta",
   });
@@ -658,11 +660,14 @@ function slide3MedallionAndTestbed() {
   });
 
   s.addNotes(
-    "To test this without hand-waving, we built a reproducible local DuckDB snapshot covering 105 "
-    + "tables, 1,335 columns, and 3.29M rows across MIMIC-IV v1.0, v2.2, OMOP CDM v0.9, and NHANES 2017-2018. "
+    "To test this without hand-waving, we built a reproducible local DuckDB snapshot covering "
+    + `${N_PROF_TABLES} tables and ${fmt(N_PROF_COLS)} columns across MIMIC-IV v1.0, v2.2, `
+    + "OMOP CDM v0.9, and NHANES 2017-2018. "
     + "Notice the design: Bronze is frozen read-only; fixes live in versioned SQL/mapping code between layers, "
-    + "never mutating source data. Evaluation sets (132 Q&A questions split 77 dev / 55 test, and 78 P2 reference "
-    + "mappings split 33 dev / 45 test across 35 test columns) were frozen before tuning."
+    + "never mutating source data. Evaluation sets "
+    + `(${N_QUESTIONS} Q&A questions split ${N_DEV_Q} dev / ${N_TEST_Q} test, and `
+    + `${N_GT_ROWS} P2 reference mappings, ${N_GT_TEST_ROWS} of them test, across `
+    + `${N_GT_TEST_COLS} test columns) were frozen before tuning.`
   );
 }
 
@@ -897,7 +902,8 @@ function slide5P1Results() {
   card(s, { x: xM, y: 6.02, w: wM, h: 0.72, fill: PAL.amberSoft, lineColor: PAL.amber });
   txt(s,
     `Token efficiency: C4 uses ${fmt(stat1("c4", "mean_input_tokens").mean)} input tokens `
-    + `(~27% of C2's ${fmt(stat1("c2", "mean_input_tokens").mean)}; ${tokRatio}\u00d7 C3) `
+    + `(~${pct(stat1("c4", "mean_input_tokens").mean / stat1("c2", "mean_input_tokens").mean)} of `
+    + `C2's ${fmt(stat1("c2", "mean_input_tokens").mean)}; ${tokRatio}\u00d7 C3) `
     + `at ${f1(stat1("c4", "mean_latency_s").mean)} s (${latRatio}\u00d7 C3).`,
     xM + 0.14, 6.08, wM - 0.28, 0.6, { fontSize: 11, color: PAL.ink }
   );
@@ -1083,13 +1089,13 @@ function slide7P2Results() {
   const wR = W - M - xR;
   label(s, "Cost per 35-column run (Single vs Team)", xR, 1.95, wR);
   const kw = (wR - 0.18) / 2;
-  statTile(s, `${f1(p2dS.model_calls)} vs ${f1(p2dM.model_calls)}`, "Model calls (-58%)", xR, 2.28, kw, {
+  statTile(s, `${f1(p2dS.model_calls)} vs ${f1(p2dM.model_calls)}`, `Model calls (-${pct(1 - p2dS.model_calls / p2dM.model_calls)})`, xR, 2.28, kw, {
     h: 1.0, numSize: 19.5, numColor: PAL.ink, fill: PAL.amberSoft, line: PAL.amber,
   });
-  statTile(s, `${usd(p2dS.cost_usd_estimate, 2)} vs ${usd(p2dM.cost_usd_estimate, 2)}`, "Est. cost / run (-56%)", xR + kw + 0.18, 2.28, kw, {
+  statTile(s, `${usd(p2dS.cost_usd_estimate, 2)} vs ${usd(p2dM.cost_usd_estimate, 2)}`, `Est. cost / run (-${pct(1 - p2dS.cost_usd_estimate / p2dM.cost_usd_estimate)})`, xR + kw + 0.18, 2.28, kw, {
     h: 1.0, numSize: 19.5, numColor: PAL.ink, fill: PAL.card,
   });
-  statTile(s, `${fmt(p2dS.latency_s)}s vs ${fmt(p2dM.latency_s)}s`, "Wall-clock latency (-44%)", xR, 3.4, kw, {
+  statTile(s, `${fmt(p2dS.latency_s)}s vs ${fmt(p2dM.latency_s)}s`, `Wall-clock latency (-${pct(1 - p2dS.latency_s / p2dM.latency_s)})`, xR, 3.4, kw, {
     h: 1.0, numSize: 19.5, numColor: PAL.ink, fill: PAL.card,
   });
   statTile(s, `${f3(p2s.evidence.evidence_valid_share.mean)} vs ${f3(p2m.evidence.evidence_valid_share.mean)}`, "Specs w/ valid evidence", xR + kw + 0.18, 3.4, kw, {
@@ -1270,8 +1276,10 @@ function slide9EnterprisePlaybook() {
 
   s.addNotes(
     "Speaker: Jack (about 0:50). " + "To close for enterprise leaders: First, economics work because the model never reads raw tables—"
-    + "SQL computes inside DuckDB or your warehouse, so mapping all 311 MIMIC columns projects to ~$25-$56 "
-    + "whether you have 100 patients or 100 million. Second, Model Ops requires versioned prompts, manifest hashes, "
+    + "SQL computes inside DuckDB or your warehouse, so mapping all "
+    + `${MIMIC.columns} MIMIC columns projects to ~${loProj}-${hiProj} `
+    + `whether you have ${MIMIC.patients} patients or 100 million. `
+    + "Second, Model Ops requires versioned prompts, manifest hashes, "
     + "dev canary tests, and VPC/local LLM deployment for sensitive data. Third, our three takeaways: verify RAG "
     + "against live data, favor simple single-agent tool loops before multi-agent orchestration, and keep humans "
     + "signing off on Decision Cards."
@@ -1775,6 +1783,7 @@ async function main() {
     execP2();
     execTakeaways();
     execQuestionsMap();
+    fs.mkdirSync(path.dirname(OUT), { recursive: true });
     await pres.writeFile({ fileName: OUT });
     console.log(`wrote ${OUT}`);
     return;
@@ -1790,6 +1799,7 @@ async function main() {
   slide8DecisionCards();
   slide9EnterprisePlaybook();
 
+  fs.mkdirSync(path.dirname(OUT), { recursive: true });
   await pres.writeFile({ fileName: OUT });
   console.log(`wrote ${OUT}`);
 }

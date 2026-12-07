@@ -122,6 +122,8 @@ def stoptime_trace(decisions: Path) -> dict:
 
 
 def main() -> None:
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
     numbers = {"p1": p1_costs(), "p2_test": p2_costs(), "mimic_v1_0": mimic_schema_size(),
                "stoptime": stoptime_trace(Path(sys.argv[1]))}
     OUT.write_text(json.dumps(numbers, indent=2) + "\n", encoding="utf-8")

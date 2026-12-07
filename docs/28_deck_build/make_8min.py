@@ -41,7 +41,10 @@ APPENDIX = [
            "In production, token costs", "The model writes the rules",
            "How a checked answer becomes", "Conflicts surfaced while mapping"]),
 ]
-SPEAKER_CUE = re.compile(r"Speaker: [^()]*\([^)]*\)[.,]? ?")
+SPEAKER_CUE = re.compile(r"Speaker: [^().]*\(about [^)]*\)[.,]? ?")
+# Titles of the main-talk slides that appendix notes point to (build_enterprise_deck.js --exec).
+EXEC_PLAYBOOK = "Any messy system of record"
+EXEC_P2 = "One agent beat a team of three"
 TITLE_CUE = ("Speaker: Nikhil (about 0:25).", "Speaker: Nikhil (about 0:20).")
 LINK_RGB = 0x7A6B5F  # PAL.muted 5F6B7A, as BGR for COM
 PT = 72  # points per inch
@@ -54,7 +57,15 @@ def fix_slide_refs(pres, ids) -> None:
 
     first, second = at("Our test bed"), at("The manual and the data often disagree")
     card = at("When AI spots silent data")
-    playbook, p2_card = 3, 6  # main-talk slides from build_enterprise_deck.js --exec
+    main_titles = {k: title_of(pres.Slides(k)) for k in range(2, MAP_POS)}
+
+    def main_at(prefix):
+        hits = [k for k, title in main_titles.items() if title.startswith(prefix)]
+        if len(hits) != 1:
+            raise RuntimeError(f"main-talk title {prefix!r} found {len(hits)} times")
+        return hits[0]
+
+    playbook, p2_card = main_at(EXEC_PLAYBOOK), main_at(EXEC_P2)
     fixes = [  # (title prefix, where, old, new)
         ("As enterprises scale", "slide", "slides 5–6", f"slides {first}–{second}"),
         ("As enterprises scale", "notes", "slides 5-6", f"slides {first}-{second}"),
@@ -148,6 +159,7 @@ def build(pres, ex) -> None:
 
 
 def main() -> None:
+    OUT.parent.mkdir(exist_ok=True)
     shutil.copyfile(FINAL, OUT)
     app = win32com.client.Dispatch("PowerPoint.Application")
     pres = app.Presentations.Open(str(OUT), 0, 0, 0)
